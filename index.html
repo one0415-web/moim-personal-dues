@@ -266,7 +266,7 @@
         <div class="list" id="mtSpentItems"></div>
         <div style="margin-top:12px" class="summary-box" id="mtPreview">
           <div class="line"><span>참석 인원 / 정기회비 부과 대상</span><b id="pvCount">0명 / 전체 0명</b></div>
-          <div class="line"><span>정기 월회비 (미참석자 포함, 전원)</span><b id="pvMonthly">0원</b></div>
+          <div class="line"><span>정기 월회비 (정회원 부과)</span><b id="pvMonthly">0원</b></div>
           <div class="line"><span>사용 가능 금액 (참석자 × 월회비)</span><b id="pvBudget">0원</b></div>
           <div class="line"><span>실제 사용 금액</span><b id="pvSpent">0원</b></div>
           <div class="line"><span>초과분</span><b id="pvOver" class="amt-zero">0원</b></div>
@@ -429,11 +429,11 @@
           <div class="field"><label>기존(앱 시작 전) 통장잔액(원)</label><input type="number" id="setOpeningBalance" min="0" step="1000" placeholder="0"></div>
           <div class="field"><label>N/1 반올림 단위(원)</label><input type="number" id="setRoundUnit" min="100" step="100" value="1000"></div>
         </div>
-        <div class="small muted" style="margin-top:6px">* 정기 월회비는 미참석자 포함 전원 부과 · 초과분/경조사 1/N은 천원 단위로 반올림합니다.</div>
+        <div class="small muted" style="margin-top:6px">* 정기 월회비는 정회원에게만 부과 · 초과분/경조사 1/N은 천원 단위로 반올림합니다.</div>
         <div style="margin-top:10px"><button class="btn pri" id="saveSettings">설정 저장</button></div>
         <div class="divider"></div>
         <div class="section-title">회원 명단 &amp; 시작 잔액 (9명)</div>
-        <div class="sub">이름과 <b>시작 잔액</b>을 설정합니다. 시작 잔액은 <b>양수 = 미납(내야 함), 음수 = 선납(미리 냄)</b>입니다. 예: 미납 2만원 → <b>20000</b>, 선납 2만원 → <b>-20000</b>. 기존 기록은 회원 ID로 유지됩니다.</div>
+        <div class="sub">이름, <b>시작 잔액</b>, <b>정회원 여부</b>를 설정합니다. 시작 잔액은 <b>양수 = 미납(내야 함), 음수 = 선납(미리 냄)</b>입니다. 예: 미납 2만원 → <b>20000</b>, 선납 2만원 → <b>-20000</b>. 체크 해제(준회원)한 회원은 월회비·모임 예산 계산에서 제외됩니다. 기존 기록은 회원 ID로 유지됩니다.</div>
         <div id="memberNameList"></div>
         <div style="margin-top:10px"><button class="btn pri" id="saveMembers">회원명 · 시작 잔액 저장</button></div>
       </div>
@@ -474,14 +474,14 @@
   </section>
 
   <div class="footer-note">
-    ※ 계산 규칙: 정기 월회비는 <b>참석 여부와 무관하게 전 회원</b>에게 매월 부과. 사용 가능 금액 = 참석 인원 × 월회비. 초과분 = 실제 사용액 - 사용 가능 금액(0 미만이면 0). 초과분 및 경조사 1/N 금액은 <b>천원 단위로 반올림</b>해 참석자/대상자에게 동일 부과. <b>총 잔액 = 시작 잔액(미납 + / 선납 −) + 부과액 − 납부액.</b> 입금 기본값은 <b>자동 배분</b>으로 초과분을 따로 선택하지 않아도 오래된 미납부터 차감됩니다. 계산상 통장잔액 = 기존 잔액 − 시작 잔액 합계 + 총 입금 − (모임 사용액 + 경조사 총액).
+    ※ 계산 규칙: 정기 월회비는 <b>정회원(full=true)에게만</b> 매월 부과(준회원 full=false는 제외). 사용 가능 금액 = 참석 인원(정회원) × 월회비. 초과분 = 실제 사용액 - 사용 가능 금액(0 미만이면 0). 초과분 및 경조사 1/N 금액은 <b>천원 단위로 반올림</b>해 참석자/대상자에게 동일 부과. <b>총 잔액 = 시작 잔액(미납 + / 선납 −) + 부과액 − 납부액.</b> 입금 기본값은 <b>자동 배분</b>으로 초과분을 따로 선택하지 않아도 오래된 미납부터 차감됩니다. 계산상 통장잔액 = 기존 잔액 − 시작 잔액 합계 + 총 입금 − (모임 사용액 + 경조사 총액).
   </div>
 </div>
 
 <script>
 (function(){
   'use strict';
-  const APP_VERSION = '2.2.0';
+  const APP_VERSION = '2.3.0';
   const STORAGE_KEY = 'moim_personal_dues_v1';
   const DEFAULT_MEMBERS = ['회원1','회원2','회원3','회원4','회원5','회원6','회원7','회원8','회원9'];
   const todayStr = () => new Date().toISOString().slice(0,10);
@@ -516,7 +516,7 @@
     return {
       version: 2,
       settings: { monthlyFee: 40000, groupName: '모임', openingBalance: 0, roundUnit: 1000 },
-      members: DEFAULT_MEMBERS.map((name,i)=>({ id:'m'+(i+1), name, active:true, startingBalance:0 })),
+      members: DEFAULT_MEMBERS.map((name,i)=>({ id:'m'+(i+1), name, active:true, full:true, startingBalance:0 })),
       meetings: [],
       events: [],
       charges: [],
@@ -535,7 +535,8 @@
     d.settings.openingBalance = num(d.settings.openingBalance) || 0;
     d.settings.roundUnit = num(d.settings.roundUnit) || 1000;
     d.members = Array.isArray(d.members) && d.members.length ? d.members : base.members;
-    d.members.forEach(m=>{ m.startingBalance = num(m.startingBalance); });
+    d.members.forEach(m=>{ m.startingBalance = num(m.startingBalance); if(m.full===undefined) m.full = true; });
+    if(Array.isArray(d.meetings)) d.meetings.forEach(mt=>{ if(Array.isArray(mt.attendeeIds)) mt.attendeeIds = mt.attendeeIds.filter(id=>isPayingMember(getMember(id))); });
     d.meetings = Array.isArray(d.meetings) ? d.meetings : [];
     d.events = Array.isArray(d.events) ? d.events : [];
     d.charges = Array.isArray(d.charges) ? d.charges : [];
@@ -562,6 +563,9 @@
   function memberName(id){ return state.members.find(m=>m.id===id)?.name || '(삭제된 회원)'; }
   function getMember(id){ return state.members.find(m=>m.id===id); }
   function activeMembers(){ return state.members.filter(m=>m.active!==false); }
+  // 정회원: 정기 월회비/모임 예산 계산 대상. 준회원(full=false)은 월회비·모임 초과분에서 제외.
+  function isPayingMember(m){ return !!m && m.active!==false && m.full!==false; }
+  function payingMembers(){ return state.members.filter(isPayingMember); }
 
   function roundUnit(v, unit){
     const u = Math.max(1, num(unit) || 1000);
@@ -867,7 +871,7 @@
       const active = m.id === selectedMemberId ? 'active' : '';
       return `<div class="member-card ${active}" data-mid="${esc(m.id)}">
         <div class="top">
-          <div class="name">${esc(m.name)}</div>
+          <div class="name">${esc(m.name)}${m.full===false?' <span class="pill neutral">준회원</span>':''}</div>
           ${statusPill(t.total.bal)}
         </div>
         <div class="bal">잔액 <b class="${t.total.bal>0?'amt-pos':t.total.bal<0?'amt-neg':'amt-zero'}">${t.total.bal>0?won(t.total.bal):t.total.bal<0?('선납 '+won(Math.abs(t.total.bal))):'0원'}</b></div>
@@ -974,7 +978,7 @@
     const d = document.getElementById('mtDate'); if(!d.value) d.value = todayStr();
 
     const box = document.getElementById('mtAttendees');
-    box.innerHTML = activeMembers().map(m=>`
+    box.innerHTML = payingMembers().map(m=>`
       <label class="checkline"><input type="checkbox" class="mt-att" value="${esc(m.id)}"> <span>${esc(m.name)}</span></label>
     `).join('');
     box.querySelectorAll('.mt-att').forEach(cb=>cb.onchange=updateMeetingPreview);
@@ -1038,7 +1042,7 @@
   }
 
   function getMeetingForm(){
-    const attendeeIds = [...document.querySelectorAll('.mt-att:checked')].map(c=>c.value);
+    const attendeeIds = [...document.querySelectorAll('.mt-att:checked')].map(c=>c.value).filter(id=>isPayingMember(getMember(id)));
     const spent = Math.max(0, Math.floor(num(document.getElementById('mtSpent').value)));
     const fee = Math.max(0, Math.floor(num(document.getElementById('mtFee').value)));
     const budget = attendeeIds.length * fee;
@@ -1048,7 +1052,7 @@
       date: document.getElementById('mtDate').value || todayStr(),
       title: document.getElementById('mtTitle').value.trim(),
       attendeeIds, spent, feePerPerson: fee, budget, overage, split,
-      monthlyTotal: activeMembers().length * fee
+      monthlyTotal: payingMembers().length * fee
     };
   }
 
@@ -1056,7 +1060,7 @@
     const f = getMeetingForm();
     document.getElementById('mtAttendeeCount').textContent = '('+f.attendeeIds.length+'명)';
     document.getElementById('pvCount').textContent = f.attendeeIds.length+'명 / 전체 '+activeMembers().length+'명';
-    document.getElementById('pvMonthly').textContent = won(f.monthlyTotal)+' (전원 '+won(f.feePerPerson)+')';
+    document.getElementById('pvMonthly').textContent = won(f.monthlyTotal)+' (정회원 '+won(f.feePerPerson)+')';
     document.getElementById('pvBudget').textContent = won(f.budget);
     document.getElementById('pvSpent').textContent = won(f.spent);
     const overEl = document.getElementById('pvOver');
@@ -1073,7 +1077,7 @@
 
   function chargeMonthlyForMonth(month, fee, date){
     let created = 0, skipped = 0;
-    activeMembers().forEach(m=>{
+    payingMembers().forEach(m=>{
       const exists = state.charges.some(c=>c.memberId===m.id && c.type==='monthly' && c.month===month);
       if(exists){ skipped++; return; }
       state.charges.push({
@@ -1099,19 +1103,19 @@
     if(f.attendeeIds.length===0){ alert('참석자를 1명 이상 선택하세요.'); return; }
     if(f.spent<=0){ if(!confirm('실제 사용 금액이 0원입니다. 그래도 저장할까요?')) return; }
     const mKey = monthStr(f.date);
-    const monthlyCreated = activeMembers().filter(m=>!state.charges.some(c=>c.memberId===m.id && c.type==='monthly' && c.month===mKey)).length;
+    const monthlyCreated = payingMembers().filter(m=>!state.charges.some(c=>c.memberId===m.id && c.type==='monthly' && c.month===mKey)).length;
     const msg = [
       '모임 회차를 저장할까요?',
       '',
       '날짜: '+f.date,
-      '참석: '+f.attendeeIds.length+'명 / 정기회비 대상: 전 '+activeMembers().length+'명',
-      '정기 월회비: '+won(f.feePerPerson)+' × '+activeMembers().length+'명 (미참석자 포함)'+(monthlyCreated?' [신규 부과 '+monthlyCreated+'명]':' [이미 부과됨]'),
+      '참석: '+f.attendeeIds.length+'명 / 정기회비 대상: 정회원 '+payingMembers().length+'명',
+      '정기 월회비: '+won(f.feePerPerson)+' × '+payingMembers().length+'명 (미참석자 포함)'+(monthlyCreated?' [신규 부과 '+monthlyCreated+'명]':' [이미 부과됨]'),
       '사용 가능 금액: '+won(f.budget)+' (참석자 '+f.attendeeIds.length+'명분)',
       '실제 사용 금액: '+won(f.spent),
       '초과분: '+won(f.overage),
       f.overage>0 ? ('1인 부담: '+won(f.split.per)+' (천원 단위 반올림 × '+f.attendeeIds.length+'명 = '+won(f.split.sum)+')') : '초과분 없음 (부과 없음)',
       '',
-      '* 정기 월회비는 참석 여부와 무관하게 전원 부과, 초과분은 참석자에게만 부과됩니다.'
+      '* 정기 월회비는 정회원에게만 부과됩니다 (준회원 full=false는 제외). 초과분은 참석자에게만 부과됩니다.'
     ].join('\n');
     if(!confirm(msg)) return;
 
@@ -1566,10 +1570,11 @@
       <div class="row" style="margin-bottom:8px;align-items:center">
         <div style="width:66px" class="small muted">회원 ${idx+1}</div>
         <div class="field" style="margin:0;flex:1"><input type="text" data-member-name="${esc(m.id)}" value="${esc(m.name)}"></div>
+        <label class="checkline" style="margin:0;white-space:nowrap"><input type="checkbox" data-member-full="${esc(m.id)}" ${m.full!==false?'checked':''}> 정회원</label>
         <div class="field" style="margin:0;max-width:160px"><input type="number" step="1000" data-member-start="${esc(m.id)}" value="${num(m.startingBalance)}" title="양수=미납, 음수=선납"></div>
         <div class="small muted" style="width:56px">${num(m.startingBalance)>0?'미납':num(m.startingBalance)<0?'선납':'-'}</div>
       </div>
-    `).join('') + '<div class="small muted" style="margin-top:6px">시작 잔액 칸: <b>양수 = 미납</b>(받을 돈), <b>음수 = 선납</b>(이미 낸 돈). 예: 20000 / -20000</div>';
+    `).join('') + '<div class="small muted" style="margin-top:6px">시작 잔액 칸: <b>양수 = 미납</b>(받을 돈), <b>음수 = 선납</b>(이미 낸 돈). 예: 20000 / -20000 · 체크 해제 시 월회비/모임 예산 계산에서 제외됩니다(준회원).</div>';
 
     document.getElementById('saveSettings').onclick = ()=>{
       state.settings.monthlyFee = Math.max(0, Math.floor(num(document.getElementById('setMonthlyFee').value))) || 40000;
@@ -1588,8 +1593,12 @@
         const m = getMember(inp.dataset.memberStart);
         if(m) m.startingBalance = Math.floor(num(inp.value));
       });
+      document.querySelectorAll('[data-member-full]').forEach(inp=>{
+        const m = getMember(inp.dataset.memberFull);
+        if(m) m.full = inp.checked;
+      });
       save();
-      alert('회원명과 시작 잔액이 저장되었습니다.');
+      alert('회원명, 시작 잔액, 정회원 여부가 저장되었습니다.');
     };
 
     document.getElementById('exportJson').onclick = exportJson;
@@ -1617,7 +1626,7 @@
       wrap.style.marginTop = '14px';
       wrap.innerHTML = `
         <h2>정기 월회비 일괄 부과</h2>
-        <div class="sub">모임 회차 저장 시 전 회원에게 자동 부과되지만, 모임이 없던 달 등에 직접 부과할 때 사용합니다. (해당 월 이미 부과된 회원은 자동 건너뜀)</div>
+        <div class="sub">모임 회차 저장 시 정회원에게 자동 부과되지만, 모임이 없던 달 등에 직접 부과할 때 사용합니다. (해당 월 이미 부과된 회원은 자동 건너뜀. 준회원(full=false)은 제외)</div>
         <div class="row">
           <div class="field" style="max-width:200px"><label>귀속 월</label><input type="month" id="batchMonth"></div>
           <div class="field" style="max-width:200px"><label>1인 회비(원)</label><input type="number" id="batchFee" min="0" step="1000"></div>
@@ -1643,7 +1652,7 @@
     feeInput.oninput = ()=> feeInput.dataset.touched='1';
 
     const box = document.getElementById('batchMembers');
-    box.innerHTML = activeMembers().map(m=>`<label class="checkline"><input type="checkbox" class="batch-m" value="${esc(m.id)}" checked> <span>${esc(m.name)}</span></label>`).join('');
+    box.innerHTML = payingMembers().map(m=>`<label class="checkline"><input type="checkbox" class="batch-m" value="${esc(m.id)}" checked> <span>${esc(m.name)}</span></label>`).join('');
     document.getElementById('batchAll').onclick=()=>box.querySelectorAll('.batch-m').forEach(c=>c.checked=true);
     document.getElementById('batchNone').onclick=()=>box.querySelectorAll('.batch-m').forEach(c=>c.checked=false);
     document.getElementById('batchRun').onclick = runMonthlyBatch;

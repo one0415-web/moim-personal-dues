@@ -139,6 +139,19 @@
       <div class="list" id="bankHistory"></div>
     </div>
 
+    <div class="card" style="margin-top:14px">
+      <h2>회원별 입금 내역 (최근 1년) <span class="small">최근 12개월 요약</span></h2>
+      <div class="sub">회원별 입금 건수와 총액 (마지막 12개월, 입금이 있는 월만 표시)</div>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>회원</th><th>월</th><th class="num">건수</th><th class="num">총 입금</th></tr>
+          </thead>
+          <tbody id="memberYearPayList"></tbody>
+        </table>
+      </div>
+    </div>
+
     <div class="grid g2" style="margin-top:14px">
       <div class="card">
         <h2>회원별 잔액 현황 <span class="small" id="dashMonthLabel"></span></h2>
@@ -481,7 +494,7 @@
 <script>
 (function(){
   'use strict';
-  const APP_VERSION = '2.3.0';
+  const APP_VERSION = '2.4.0';
   const STORAGE_KEY = 'moim_personal_dues_v1';
   const DEFAULT_MEMBERS = ['회원1','회원2','회원3','회원4','회원5','회원6','회원7','회원8','회원9'];
   const todayStr = () => new Date().toISOString().slice(0,10);
@@ -715,6 +728,7 @@
     renderTabs();
     renderDashboard();
     renderBank();
+    renderMemberYearPay();
     renderMembers();
     renderMemberDetail();
     renderMeeting();
@@ -733,6 +747,38 @@
         document.getElementById('tab-'+tab).classList.remove('hidden');
       };
     });
+  }
+
+  // 회원별 입금 내역 (최근 1년 = 최근 12개월 요약)
+  function renderMemberYearPay(){
+    const tb = document.getElementById('memberYearPayList');
+    if(!tb) return;
+    const keys = [];
+    for(let i=0;i<12;i++){
+      const d = new Date(); d.setDate(1); d.setMonth(d.getMonth()-i);
+      keys.unshift(d.toISOString().slice(0,7));
+    }
+    const rows = [];
+    let gCount=0, gAmount=0;
+    state.members.forEach(m=>{
+      let mCount=0, mAmount=0;
+      keys.forEach(k=>{
+        const list = state.payments.filter(p=>p.memberId===m.id && (p.date||'').slice(0,7)===k);
+        if(list.length){
+          const c = list.length;
+          const a = sum(list, p=>num(p.amount));
+          rows.push(`<tr><td>${esc(m.name)}</td><td>${esc(k)}</td><td class="num">${c}</td><td class="num">${won(a)}</td></tr>`);
+          mCount+=c; mAmount+=a; gCount+=c; gAmount+=a;
+        }
+      });
+      if(mCount>0){
+        rows.push(`<tr class="muted-row"><td><b>${esc(m.name)}</b></td><td>합계</td><td class="num">${mCount}</td><td class="num">${won(mAmount)}</td></tr>`);
+      }
+    });
+    if(gCount>0){
+      rows.push(`<tr class="muted-row"><td><b>합계</b></td><td>전체 (최근 12개월)</td><td class="num">${gCount}</td><td class="num">${won(gAmount)}</td></tr>`);
+    }
+    tb.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="4" class="muted">최근 12개월 내 입금 내역이 없습니다.</td></tr>';
   }
 
   function renderDashboard(){

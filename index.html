@@ -142,15 +142,16 @@
     <div class="grid g2" style="margin-top:14px">
       <div class="card">
         <h2>회원별 잔액 현황 <span class="small" id="dashMonthLabel"></span></h2>
-        <div class="sub">잔액 = 부과액 - 납부액 (양수면 미납, 음수면 선납)</div>
+        <div class="sub">총 잔액 = 시작 잔액 + 부과액 − 납부액 (양수면 미납, 음수면 선납)</div>
         <div class="scroll">
           <table>
             <thead>
               <tr>
                 <th>이름</th>
-                <th class="num">정기회비 잔액</th>
-                <th class="num">초과분 잔액</th>
-                <th class="num">경조사 잔액</th>
+                <th class="num">시작 잔액</th>
+                <th class="num">정기회비</th>
+                <th class="num">초과분</th>
+                <th class="num">경조사</th>
                 <th class="num">총 잔액</th>
                 <th>상태</th>
               </tr>
@@ -160,8 +161,8 @@
         </div>
       </div>
       <div class="card">
-        <h2>미납 항목 <span class="pill bad" id="unpaidCount">0건</span></h2>
-        <div class="sub">개인별로 남은 금액이 있는 항목만 표시</div>
+        <h2>미납 / 선납 항목 <span class="pill bad" id="unpaidCount">0건</span></h2>
+        <div class="sub">항목별 남은 금액(시작 잔액 포함) · 입금은 자동으로 오래된 미납부터 차감됩니다</div>
         <div class="list" id="unpaidList"></div>
         <div class="divider"></div>
         <div class="section-title">최근 입금</div>
@@ -194,6 +195,7 @@
             <div class="field"><label>금액(원)</label><input type="number" id="mdPayAmount" min="0" step="1000" placeholder="40000"></div>
             <div class="field"><label>구분</label>
               <select id="mdPayType">
+                <option value="auto" selected>자동 배분 (미납순 자동 차감)</option>
                 <option value="monthly">정기 월회비</option>
                 <option value="extra">모임 초과분</option>
                 <option value="event">경조사/추가회비</option>
@@ -365,12 +367,14 @@
   <section id="tab-payments" class="hidden">
     <div class="card">
       <h2>입금 등록 (빠른 입력)</h2>
+      <div class="sub">기본 <b>자동 배분</b>: 초과분 구분을 고르지 않아도 시작 잔액 미납 → 정기 월회비 → 모임 초과분 → 경조사 순으로 오래된 미납부터 자동 차감됩니다. 남는 금액은 선납으로 남습니다.</div>
       <div class="row">
         <div class="field"><label>회원</label><select id="payMember"></select></div>
         <div class="field"><label>날짜</label><input type="date" id="payDate"></div>
         <div class="field"><label>금액(원)</label><input type="number" id="payAmount" min="0" step="1000" placeholder="40000"></div>
         <div class="field"><label>구분</label>
           <select id="payType">
+            <option value="auto" selected>자동 배분 (미납순 자동 차감)</option>
             <option value="monthly">정기 월회비</option>
             <option value="extra">모임 초과분</option>
             <option value="event">경조사/추가회비</option>
@@ -394,6 +398,7 @@
         <div class="field" style="max-width:200px"><label>구분 필터</label>
           <select id="payFilterType">
             <option value="all">전체</option>
+            <option value="auto">자동 배분</option>
             <option value="monthly">정기 월회비</option>
             <option value="extra">모임 초과분</option>
             <option value="event">경조사/추가회비</option>
@@ -427,10 +432,10 @@
         <div class="small muted" style="margin-top:6px">* 정기 월회비는 미참석자 포함 전원 부과 · 초과분/경조사 1/N은 천원 단위로 반올림합니다.</div>
         <div style="margin-top:10px"><button class="btn pri" id="saveSettings">설정 저장</button></div>
         <div class="divider"></div>
-        <div class="section-title">회원 명단 (9명)</div>
-        <div class="sub">이름을 수정할 수 있습니다. (기존 기록은 회원 ID로 연결되어 유지됩니다)</div>
+        <div class="section-title">회원 명단 &amp; 시작 잔액 (9명)</div>
+        <div class="sub">이름과 <b>시작 잔액</b>을 설정합니다. 시작 잔액은 <b>양수 = 미납(내야 함), 음수 = 선납(미리 냄)</b>입니다. 예: 미납 2만원 → <b>20000</b>, 선납 2만원 → <b>-20000</b>. 기존 기록은 회원 ID로 유지됩니다.</div>
         <div id="memberNameList"></div>
-        <div style="margin-top:10px"><button class="btn pri" id="saveMembers">회원명 저장</button></div>
+        <div style="margin-top:10px"><button class="btn pri" id="saveMembers">회원명 · 시작 잔액 저장</button></div>
       </div>
 
       <div class="card">
@@ -469,14 +474,14 @@
   </section>
 
   <div class="footer-note">
-    ※ 계산 규칙: 정기 월회비는 <b>참석 여부와 무관하게 전 회원</b>에게 매월 부과. 사용 가능 금액 = 참석 인원 × 월회비. 초과분 = 실제 사용액 - 사용 가능 금액(0 미만이면 0). 초과분 및 경조사 1/N 금액은 <b>천원 단위로 반올림</b>해 참석자/대상자에게 동일 부과. 잔액 = 부과액 - 납부액. 계산상 통장잔액 = 기존 잔액 + 총 입금 - (모임 사용액 + 경조사 총액).
+    ※ 계산 규칙: 정기 월회비는 <b>참석 여부와 무관하게 전 회원</b>에게 매월 부과. 사용 가능 금액 = 참석 인원 × 월회비. 초과분 = 실제 사용액 - 사용 가능 금액(0 미만이면 0). 초과분 및 경조사 1/N 금액은 <b>천원 단위로 반올림</b>해 참석자/대상자에게 동일 부과. <b>총 잔액 = 시작 잔액(미납 + / 선납 −) + 부과액 − 납부액.</b> 입금 기본값은 <b>자동 배분</b>으로 초과분을 따로 선택하지 않아도 오래된 미납부터 차감됩니다. 계산상 통장잔액 = 기존 잔액 − 시작 잔액 합계 + 총 입금 − (모임 사용액 + 경조사 총액).
   </div>
 </div>
 
 <script>
 (function(){
   'use strict';
-  const APP_VERSION = '2.1.0';
+  const APP_VERSION = '2.2.0';
   const STORAGE_KEY = 'moim_personal_dues_v1';
   const DEFAULT_MEMBERS = ['회원1','회원2','회원3','회원4','회원5','회원6','회원7','회원8','회원9'];
   const todayStr = () => new Date().toISOString().slice(0,10);
@@ -485,11 +490,13 @@
   const won = (n) => Number(n||0).toLocaleString('ko-KR') + '원';
   const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
   const esc = (s) => String(s??'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
-  const typeLabel = (t) => ({monthly:'정기 월회비', extra:'모임 초과분', event:'경조사/추가회비'}[t] || t);
+  const typeLabel = (t) => ({auto:'자동 배분', monthly:'정기 월회비', extra:'모임 초과분', event:'경조사/추가회비', start:'시작 잔액'}[t] || t);
   const typePill = (t) => {
+    if(t==='auto') return '<span class="pill info">자동배분</span>';
     if(t==='monthly') return '<span class="pill info">정기</span>';
     if(t==='extra') return '<span class="pill warn">초과분</span>';
     if(t==='event') return '<span class="pill neutral">경조사</span>';
+    if(t==='start') return '<span class="pill neutral">시작잔액</span>';
     return '<span class="pill neutral">'+esc(t)+'</span>';
   };
 
@@ -509,7 +516,7 @@
     return {
       version: 2,
       settings: { monthlyFee: 40000, groupName: '모임', openingBalance: 0, roundUnit: 1000 },
-      members: DEFAULT_MEMBERS.map((name,i)=>({ id:'m'+(i+1), name, active:true })),
+      members: DEFAULT_MEMBERS.map((name,i)=>({ id:'m'+(i+1), name, active:true, startingBalance:0 })),
       meetings: [],
       events: [],
       charges: [],
@@ -528,21 +535,26 @@
     d.settings.openingBalance = num(d.settings.openingBalance) || 0;
     d.settings.roundUnit = num(d.settings.roundUnit) || 1000;
     d.members = Array.isArray(d.members) && d.members.length ? d.members : base.members;
+    d.members.forEach(m=>{ m.startingBalance = num(m.startingBalance); });
     d.meetings = Array.isArray(d.meetings) ? d.meetings : [];
     d.events = Array.isArray(d.events) ? d.events : [];
     d.charges = Array.isArray(d.charges) ? d.charges : [];
     d.payments = Array.isArray(d.payments) ? d.payments : [];
+    // 기존 입금은 구분 선택 없이 자동 배분 대상으로 전환
+    d.payments.forEach(p=>{ if(p.autoAllocated===undefined) p.autoAllocated = true; });
     d.balances = Array.isArray(d.balances) ? d.balances : [];
     return d;
   }
 
   let state = load();
+  recomputeAllocations();
   let selectedMemberId = state.members[0]?.id || null;
   let editingPaymentId = null;
   let addSpentMeetingId = null;
   let draftSpentItems = [];
 
   function save(){
+    recomputeAllocations();
     state.updatedAt = todayStr();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     render();
@@ -569,11 +581,13 @@
   function calcSpentTotal(){
     return sum(state.meetings, m=>num(m.spent||0)) + sum(state.events, e=>num(e.total||0));
   }
+  function startSum(){ return sum(activeMembers(), m=>startBalance(m.id)); }
   function calcBank(){
     const opening = num(state.settings.openingBalance) || 0;
+    const startSum = sum(activeMembers(), m=>startBalance(m.id));
     const paid = sum(state.payments, p=>num(p.amount));
     const spent = calcSpentTotal();
-    const calc = opening + paid - spent;
+    const calc = opening - startSum + paid - spent;
     const sorted = [...state.balances].sort((a,b)=>(a.date||'').localeCompare(b.date||'') || (a.createdAt||0)-(b.createdAt||0));
     const last = sorted.length ? sorted[sorted.length-1] : null;
     return { opening, paid, spent, calc, last, current: last ? num(last.amount) : calc, diff: last ? (num(last.amount) - calc) : 0 };
@@ -582,10 +596,82 @@
   // ---------- calculations ----------
   function sum(arr, fn){ return arr.reduce((a,x)=>a+fn(x),0); }
   function chargesForMember(mid, type){ return state.charges.filter(c=>c.memberId===mid && (!type || c.type===type)); }
-  function paymentsForMember(mid, type){ return state.payments.filter(p=>p.memberId===mid && (!type || p.type===type)); }
   function chargedSum(mid, type){ return sum(chargesForMember(mid,type), c=>num(c.amount)); }
-  function paidSum(mid, type){ return sum(paymentsForMember(mid,type), p=>num(p.amount)); }
-  function balance(mid, type){ return chargedSum(mid,type) - paidSum(mid,type); }
+  function startBalance(mid){ return num(getMember(mid)?.startingBalance); }
+  function allocatedSum(mid, type, excludeId){
+    return sum(state.payments, p=>{
+      if(p.memberId!==mid || p.id===excludeId || !Array.isArray(p.allocations)) return 0;
+      return sum(p.allocations.filter(a=>a.type===type), a=>num(a.amount));
+    });
+  }
+  function startPaidSum(mid, excludeId){ return allocatedSum(mid,'start',excludeId); }
+  function paidSum(mid, type, excludeId){
+    const explicit = sum(state.payments.filter(p=>p.memberId===mid && !p.autoAllocated && p.type===type && p.id!==excludeId), p=>num(p.amount));
+    return explicit + allocatedSum(mid, type, excludeId);
+  }
+  function totalPaid(mid, excludeId){
+    return sum(state.payments.filter(p=>p.memberId===mid && p.id!==excludeId), p=>num(p.amount));
+  }
+  function allocationSummary(p){
+    if(!p.autoAllocated) return '';
+    const byType = {};
+    (p.allocations||[]).forEach(a=>{ byType[a.type] = (byType[a.type]||0) + num(a.amount); });
+    const parts = Object.keys(byType).map(t=> (t==='start'?'시작미납':typeLabel(t))+' '+won(byType[t]));
+    if(num(p.leftover)>0) parts.push('선납 '+won(p.leftover));
+    return '자동 배분: '+parts.join(' · ');
+  }
+  // 입금 생성 시 자동 배분은 recomputeAllocations()가 save() 시점에 일괄 재계산한다.
+  function makePayment(memberId, date, amount, type, month, memo, excludeId){
+    const old = excludeId ? state.payments.find(p=>p.id===excludeId) : null;
+    const p = {
+      id: excludeId || uid('pay'),
+      memberId, date, amount, type, month, memo,
+      createdAt: old ? (old.createdAt||Date.now()) : Date.now()
+    };
+    if(old) p.updatedAt = Date.now();
+    p.autoAllocated = (type === 'auto');
+    p.allocations = [];
+    p.leftover = 0;
+    return p;
+  }
+  // 모든 자동배분 입금을 현재 시작잔액·부과 기준으로 다시 계산
+  // (시작 잔액을 나중에 입력해도 기존 입금이 자동으로 미납부터 차감됨)
+  // 시작 잔액이 음수(선납)면 부과보다 먼저 이미 납부된 금액으로 간주한다.
+  function recomputeAllocations(){
+    state.payments.forEach(p=>{
+      if(p.autoAllocated !== false){ p.autoAllocated = true; p.allocations = []; p.leftover = 0; }
+    });
+    const groups = {};
+    state.payments.forEach(p=>{ if(p.autoAllocated) (groups[p.memberId] = groups[p.memberId] || []).push(p); });
+    Object.keys(groups).forEach(mid=>{
+      const pays = groups[mid].sort((a,b)=>(a.date||'').localeCompare(b.date||'') || (a.createdAt||0)-(b.createdAt||0));
+      // 부과 순서: 시작 잔액(미납, 양수일 때) → 부과 목록(날짜순)
+      const obligations = [];
+      const st = startBalance(mid);
+      if(st > 0) obligations.push({type:'start', chargeId:'__start__', amount:st, label:'시작 잔액(미납)'});
+      state.charges.filter(c=>c.memberId===mid)
+        .sort((a,b)=>(a.date||'').localeCompare(b.date||'') || (a.createdAt||0)-(b.createdAt||0))
+        .forEach(c=>obligations.push({type:c.type, chargeId:c.id, amount:num(c.amount), label:c.label||typeLabel(c.type)}));
+      let credit = 0; // 이전 입금의 남은 잔액(선납)
+      pays.forEach((p, idx)=>{
+        let remain = num(p.amount) + credit;
+        credit = 0;
+        const allocs = [];
+        for(const o of obligations){
+          if(remain <= 0) break;
+          const take = Math.min(o.amount, remain);
+          if(take > 0){
+            o.amount -= take; remain -= take;
+            allocs.push({type:o.type, chargeId:o.chargeId, amount:take, label:o.label});
+          }
+        }
+        p.allocations = allocs;
+        p.leftover = (idx === pays.length-1) ? remain : 0;
+        credit = remain;
+      });
+    });
+  }
+
   function totalsForMember(mid){
     const monthly = {charged:chargedSum(mid,'monthly'), paid:paidSum(mid,'monthly')};
     const extra = {charged:chargedSum(mid,'extra'), paid:paidSum(mid,'extra')};
@@ -593,11 +679,16 @@
     monthly.bal = monthly.charged - monthly.paid;
     extra.bal = extra.charged - extra.paid;
     event.bal = event.charged - event.paid;
+    const start = startBalance(mid);
+    const startPaid = startPaidSum(mid);
     const total = {
       charged: monthly.charged + extra.charged + event.charged,
-      paid: monthly.paid + extra.paid + event.paid
+      paid: totalPaid(mid),
+      start: start,
+      startPaid: startPaid,
+      startLine: start - startPaid
     };
-    total.bal = total.charged - total.paid;
+    total.bal = total.start + total.charged - total.paid;
     return {monthly, extra, event, total};
   }
   function statusPill(bal){
@@ -653,49 +744,55 @@
     document.getElementById('statCards').innerHTML = [
       {k:'총 부과액 (전체)', v:won(totalCharged), c:'pric', s:'정기+초과분+경조사'},
       {k:'총 납부액 (전체)', v:won(totalPaid), c:'okc', s:'실제 입금 합계'},
-      {k:'총 잔액 (미납-선납)', v:(totalBal>0?won(totalBal): totalBal<0?('선납 '+won(Math.abs(totalBal))):'0원'), c:(totalBal>0?'badc':'okc'), s:'미납 '+unpaidCount+'명 / 전체 '+members.length+'명'}
+      {k:'총 잔액 (미납-선납)', v:(totalBal>0?won(totalBal): totalBal<0?('선납 '+won(Math.abs(totalBal))):'0원'), c:(totalBal>0?'badc':'okc'), s:'시작 잔액 합계 '+won(startSum())+' 포함 · 미납 '+unpaidCount+'명 / 전체 '+members.length+'명'}
     ].map(x=>`<div class="stat"><div class="k">${esc(x.k)}</div><div class="v ${x.c}">${esc(x.v)}</div><div class="small" style="margin-top:6px;color:var(--muted)">${esc(x.s)}</div></div>`).join('');
 
     document.getElementById('dashMonthLabel').textContent = '기준: '+monthStr(todayStr());
     document.getElementById('dashMemberTable').innerHTML = rows.map(({m,t})=>{
+      const stTitle = t.total.start!==t.total.startLine ? '초기 '+won(t.total.start)+' → 차감 후 '+won(t.total.startLine) : '시작 잔액(미납 + / 선납 −)';
       return `<tr>
         <td><span class="name">${esc(m.name)}</span></td>
+        <td class="num" title="${esc(stTitle)}">${balHtml(t.total.startLine)}</td>
         <td class="num">${balHtml(t.monthly.bal)}</td>
         <td class="num">${balHtml(t.extra.bal)}</td>
         <td class="num">${balHtml(t.event.bal)}</td>
         <td class="num"><b>${balHtml(t.total.bal)}</b></td>
         <td>${statusPill(t.total.bal)}</td>
       </tr>`;
-    }).join('') || '<tr><td colspan="6" class="muted">회원이 없습니다.</td></tr>';
+    }).join('') || '<tr><td colspan="7" class="muted">회원이 없습니다.</td></tr>';
 
-    // unpaid list
-    const unpaid = [];
-    state.charges.forEach(c=>{
-      const paidForThisType = paidSum(c.memberId, c.type); // type-level; for granular view compute per-member/type
-    });
-    // build per member/type/month/ref unpaid
+    // 잔액 항목 (시작 잔액 + 구분별)
     const unpaidItems = [];
     members.forEach(m=>{
+      const t = totalsForMember(m.id);
+      if(t.total.startLine !== 0){
+        unpaidItems.push({
+          memberId:m.id, name:m.name,
+          type:'start',
+          label: t.total.startLine>0 ? '시작 잔액(미납)' : '시작 잔액(선납)',
+          charged:0, paid:0, bal:t.total.startLine
+        });
+      }
       ['monthly','extra','event'].forEach(type=>{
         const charged = chargedSum(m.id, type);
         const paid = paidSum(m.id, type);
         const bal = charged - paid;
         if(bal !== 0){
-          unpaidItems.push({memberId:m.id, name:m.name, type, charged, paid, bal});
+          unpaidItems.push({memberId:m.id, name:m.name, type, label:typeLabel(type), charged, paid, bal});
         }
       });
     });
-    const onlyUnpaid = unpaidItems.filter(x=>x.bal>0).sort((a,b)=>b.bal-a.bal);
-    document.getElementById('unpaidCount').textContent = onlyUnpaid.length + '건';
-    document.getElementById('unpaidList').innerHTML = onlyUnpaid.length ? onlyUnpaid.slice(0,20).map(x=>`
+    const onlyUnpaid = unpaidItems.filter(x=>x.bal!==0).sort((a,b)=>b.bal-a.bal);
+    document.getElementById('unpaidCount').textContent = '잔액 '+onlyUnpaid.length+'건';
+    document.getElementById('unpaidList').innerHTML = unpaidItems.length ? unpaidItems.slice(0,24).map(x=>`
       <div class="list-item">
         <div>
-          <div class="name">${esc(x.name)} <span class="muted" style="font-weight:600">· ${esc(typeLabel(x.type))}</span></div>
-          <div class="small">부과 ${won(x.charged)} / 납부 ${won(x.paid)}</div>
+          <div class="name">${esc(x.name)} <span class="muted" style="font-weight:600">· ${esc(x.label)}</span></div>
+          <div class="small">${x.type==='start' ? (x.bal>0?'앱 시작 전 미납액':'앱 시작 전 선납액') : ('부과 '+won(x.charged)+' / 납부 '+won(x.paid))}</div>
         </div>
-        <div class="right"><span class="amt-pos">${won(x.bal)}</span></div>
+        <div class="right">${balHtml(x.bal)}</div>
       </div>
-    `).join('') : '<div class="notice">미납 항목이 없습니다.</div>';
+    `).join('') : '<div class="notice">남은 잔액 항목이 없습니다.</div>';
 
     const recent = [...state.payments].sort((a,b)=>(b.date||'').localeCompare(a.date||'') || (b.createdAt||0)-(a.createdAt||0)).slice(0,8);
     document.getElementById('recentPayments').innerHTML = recent.length ? recent.map(p=>`
@@ -703,6 +800,7 @@
         <div>
           <div class="name">${esc(memberName(p.memberId))} <span class="muted" style="font-weight:600">· ${esc(typeLabel(p.type))}</span></div>
           <div class="small">${esc(p.date||'-')}${p.month? ' / 귀속 '+esc(monthLabel(p.month)) : ''}${p.memo? ' / '+esc(p.memo):''}</div>
+          ${allocationSummary(p)? `<div class="small" style="color:var(--pri)">${esc(allocationSummary(p))}</div>` : ''}
         </div>
         <div class="right"><b style="color:var(--ok)">${won(p.amount)}</b></div>
       </div>
@@ -714,7 +812,7 @@
     document.getElementById('bankCurrent').textContent = won(b.current);
     document.getElementById('bankCurrentNote').textContent = b.last ? ('최근 실측: '+esc(b.last.date||'-')) : '실측 기록 없음 → 계산상 잔액 표시';
     document.getElementById('bankCalc').textContent = won(b.calc);
-    document.getElementById('bankCalcNote').textContent = '기존 '+won(b.opening)+' + 입금 '+won(b.paid)+' - 지출 '+won(b.spent);
+    document.getElementById('bankCalcNote').textContent = '기존 '+won(b.opening)+' - 시작잔액 '+won(startSum())+' + 입금 '+won(b.paid)+' - 지출 '+won(b.spent);
     const diffEl = document.getElementById('bankDiff');
     diffEl.textContent = b.last ? (b.diff>0?'+':'')+won(b.diff) : '-';
     diffEl.className = 'v ' + (!b.last ? '' : b.diff===0 ? 'okc' : 'badc');
@@ -795,26 +893,46 @@
     document.getElementById('mdBalance').textContent = (t.total.bal>0?won(t.total.bal):t.total.bal<0?('선납 '+won(Math.abs(t.total.bal))):'0원');
     document.getElementById('mdBalance').className = 'v ' + (t.total.bal>0?'badc':'okc');
 
-    document.getElementById('mdBreakdown').innerHTML = [
-      {label:'정기 월회비', v:t.monthly},
-      {label:'모임 초과분', v:t.extra},
-      {label:'경조사/추가회비', v:t.event},
-    ].map(x=>`<div class="line"><span>${x.label}</span><span class="muted">부과 ${won(x.v.charged)} / 납부 ${won(x.v.paid)} / <b>${x.v.bal>0?'<span class="amt-pos">미납 '+won(x.v.bal)+'</span>':x.v.bal<0?'<span class="amt-neg">선납 '+won(Math.abs(x.v.bal))+'</span>':'<span class="amt-zero">완납</span>'}</b></span></div>`).join('') +
-    `<div class="line total"><span>합계</span><span>${statusPill(t.total.bal)} <b style="margin-left:8px">${balHtml(t.total.bal)}</b></span></div>`;
+    const startLine = (t.total.startLine>0 ? '<span class="amt-pos">미납 '+won(t.total.startLine)+'</span>'
+      : t.total.startLine<0 ? '<span class="amt-neg">선납 '+won(Math.abs(t.total.startLine))+'</span>'
+      : '<span class="amt-zero">0원</span>');
+    document.getElementById('mdBreakdown').innerHTML =
+      `<div class="line"><span>시작 잔액 (미납 + / 선납 −)</span><span><b>${startLine}</b>${t.total.startPaid>0?` <span class="small muted">(초기 ${won(t.total.start)}에서 ${won(t.total.startPaid)} 차감)</span>`:''}</span></div>` +
+      [
+        {label:'정기 월회비', v:t.monthly},
+        {label:'모임 초과분', v:t.extra},
+        {label:'경조사/추가회비', v:t.event},
+      ].map(x=>`<div class="line"><span>${x.label}</span><span class="muted">부과 ${won(x.v.charged)} / 납부 ${won(x.v.paid)} / <b>${x.v.bal>0?'<span class="amt-pos">미납 '+won(x.v.bal)+'</span>':x.v.bal<0?'<span class="amt-neg">선납 '+won(Math.abs(x.v.bal))+'</span>':'<span class="amt-zero">완납</span>'}</b></span></div>`).join('') +
+    `<div class="line total"><span>합계 (시작 + 부과 − 납부)</span><span>${statusPill(t.total.bal)} <b style="margin-left:8px">${balHtml(t.total.bal)}</b></span></div>`;
 
     // defaults
     const d = document.getElementById('mdPayDate'); if(!d.value) d.value = todayStr();
     const mm = document.getElementById('mdPayMonth'); if(!mm.value) mm.value = monthStr(todayStr());
 
-    // ledger timeline: merge charges and payments
+    // ledger timeline: 시작 잔액 + 부과 + 입금(자동 배분은 항목별로 표시)
     const items = [];
+    const st = num(m.startingBalance);
+    if(st > 0){
+      items.push({date:'시작', month:'', type:'start', label:'시작 잔액(미납)', charge:st, pay:0, kind:'charge', isStart:true});
+    } else if(st < 0){
+      items.push({date:'시작', month:'', type:'start', label:'시작 잔액(선납)', charge:0, pay:-st, kind:'pay', isStart:true});
+    }
     state.charges.filter(c=>c.memberId===m.id).forEach(c=>{
       items.push({date:c.date|| (c.month?c.month+'-01':''), month:c.month||'', type:c.type, label:c.label||typeLabel(c.type), charge:num(c.amount), pay:0, ref:c.refId||'', kind:'charge'});
     });
     state.payments.filter(p=>p.memberId===m.id).forEach(p=>{
-      items.push({date:p.date||'', month:p.month||'', type:p.type, label:(p.memo||'입금'), charge:0, pay:num(p.amount), ref:p.id, kind:'pay'});
+      if(p.autoAllocated){
+        (p.allocations||[]).forEach(a=>{
+          items.push({date:p.date||'', month:p.month||'', type:p.type==='start'?'start':a.type, label:(p.memo?p.memo+' · ':'')+a.label+' [자동]', charge:0, pay:num(a.amount), ref:p.id, kind:'pay'});
+        });
+        if(num(p.leftover)>0){
+          items.push({date:p.date||'', month:p.month||'', type:'auto', label:(p.memo?p.memo+' · ':'')+'선납 잔액 [자동]', charge:0, pay:num(p.leftover), ref:p.id, kind:'pay'});
+        }
+      } else {
+        items.push({date:p.date||'', month:p.month||'', type:p.type, label:(p.memo||'입금'), charge:0, pay:num(p.amount), ref:p.id, kind:'pay'});
+      }
     });
-    items.sort((a,b)=>(a.date||'').localeCompare(b.date||'') || (a.kind==='charge'?-1:1));
+    items.sort((a,b)=>(b.isStart?1:0)-(a.isStart?1:0) || (a.date||'').localeCompare(b.date||'') || (a.kind==='charge'?-1:1));
     let running = 0;
     document.getElementById('mdLedger').innerHTML = items.length ? items.map(it=>{
       running += (it.charge - it.pay);
@@ -1345,30 +1463,14 @@
     if(!p.memberId){ alert('회원을 선택하세요.'); return; }
     if(p.amount<=0){ alert('금액을 입력하세요.'); return; }
 
+    const payment = makePayment(p.memberId, p.date, p.amount, p.type, p.month, p.memo, editingPaymentId);
     if(editingPaymentId){
-      const target = state.payments.find(x=>x.id===editingPaymentId);
-      if(target){
-        target.memberId = p.memberId;
-        target.date = p.date;
-        target.amount = p.amount;
-        target.type = p.type;
-        target.month = p.month;
-        target.memo = p.memo;
-        target.updatedAt = Date.now();
-      }
+      const idx = state.payments.findIndex(x=>x.id===editingPaymentId);
+      if(idx>=0) state.payments[idx] = payment;
       editingPaymentId = null;
       document.getElementById('payAdd').textContent = '입금 등록';
     } else {
-      state.payments.push({
-        id: uid('pay'),
-        memberId: p.memberId,
-        date: p.date,
-        amount: p.amount,
-        type: p.type,
-        month: p.month,
-        memo: p.memo,
-        createdAt: Date.now()
-      });
+      state.payments.push(payment);
     }
     // keep selected member in sync
     selectedMemberId = p.memberId;
@@ -1387,7 +1489,7 @@
     document.getElementById('payMember').value = p.memberId;
     document.getElementById('payDate').value = p.date || todayStr();
     document.getElementById('payAmount').value = p.amount;
-    document.getElementById('payType').value = p.type;
+    document.getElementById('payType').value = p.autoAllocated ? 'auto' : p.type;
     document.getElementById('payMonth').value = p.month || '';
     document.getElementById('payMemo').value = p.memo || '';
     editingPaymentId = id;
@@ -1420,7 +1522,7 @@
         <td>${typePill(p.type)}</td>
         <td>${esc(monthLabel(p.month))}</td>
         <td class="num"><b>${won(p.amount)}</b></td>
-        <td>${esc(p.memo||'')}</td>
+        <td>${esc(p.memo||'')}${allocationSummary(p)?`<div class="small" style="color:var(--pri)">${esc(allocationSummary(p))}</div>`:''}</td>
         <td class="nowrap">
           <button class="btn sm ghost" data-edit-pay2="${esc(p.id)}">수정</button>
           <button class="btn sm danger" data-del-pay2="${esc(p.id)}">삭제</button>
@@ -1439,16 +1541,14 @@
       if(!m){ alert('회원을 먼저 선택하세요.'); return; }
       const amount = Math.max(0, Math.floor(num(document.getElementById('mdPayAmount').value)));
       if(amount<=0){ alert('금액을 입력하세요.'); return; }
-      state.payments.push({
-        id: uid('pay'),
-        memberId: m.id,
-        date: document.getElementById('mdPayDate').value || todayStr(),
+      state.payments.push(makePayment(
+        m.id,
+        document.getElementById('mdPayDate').value || todayStr(),
         amount,
-        type: document.getElementById('mdPayType').value,
-        month: document.getElementById('mdPayMonth').value || '',
-        memo: document.getElementById('mdPayMemo').value.trim(),
-        createdAt: Date.now()
-      });
+        document.getElementById('mdPayType').value,
+        document.getElementById('mdPayMonth').value || '',
+        document.getElementById('mdPayMemo').value.trim()
+      ));
       document.getElementById('mdPayAmount').value='';
       document.getElementById('mdPayMemo').value='';
       save();
@@ -1464,11 +1564,12 @@
     const list = document.getElementById('memberNameList');
     list.innerHTML = state.members.map((m,idx)=>`
       <div class="row" style="margin-bottom:8px;align-items:center">
-        <div style="width:70px" class="small muted">회원 ${idx+1}</div>
-        <div class="field" style="margin:0"><input type="text" data-member-name="${esc(m.id)}" value="${esc(m.name)}"></div>
-        <div class="small muted" style="width:90px">ID: ${esc(m.id)}</div>
+        <div style="width:66px" class="small muted">회원 ${idx+1}</div>
+        <div class="field" style="margin:0;flex:1"><input type="text" data-member-name="${esc(m.id)}" value="${esc(m.name)}"></div>
+        <div class="field" style="margin:0;max-width:160px"><input type="number" step="1000" data-member-start="${esc(m.id)}" value="${num(m.startingBalance)}" title="양수=미납, 음수=선납"></div>
+        <div class="small muted" style="width:56px">${num(m.startingBalance)>0?'미납':num(m.startingBalance)<0?'선납':'-'}</div>
       </div>
-    `).join('');
+    `).join('') + '<div class="small muted" style="margin-top:6px">시작 잔액 칸: <b>양수 = 미납</b>(받을 돈), <b>음수 = 선납</b>(이미 낸 돈). 예: 20000 / -20000</div>';
 
     document.getElementById('saveSettings').onclick = ()=>{
       state.settings.monthlyFee = Math.max(0, Math.floor(num(document.getElementById('setMonthlyFee').value))) || 40000;
@@ -1483,8 +1584,12 @@
         const m = getMember(inp.dataset.memberName);
         if(m) m.name = inp.value.trim() || m.name;
       });
+      document.querySelectorAll('[data-member-start]').forEach(inp=>{
+        const m = getMember(inp.dataset.memberStart);
+        if(m) m.startingBalance = Math.floor(num(inp.value));
+      });
       save();
-      alert('회원명이 저장되었습니다.');
+      alert('회원명과 시작 잔액이 저장되었습니다.');
     };
 
     document.getElementById('exportJson').onclick = exportJson;
@@ -1626,12 +1731,13 @@
   }
 
   function exportMembersCsv(){
-    const header = ['회원','정기회비_부과','정기회비_납부','정기회비_잔액','초과분_부과','초과분_납부','초과분_잔액','경조사_부과','경조사_납부','경조사_잔액','총_부과','총_납부','총_잔액','상태'];
+    const header = ['회원','시작잔액','시작잔액_차감','정기회비_부과','정기회비_납부','정기회비_잔액','초과분_부과','초과분_납부','초과분_잔액','경조사_부과','경조사_납부','경조사_잔액','총_부과','총_납부','총_잔액','상태'];
     const rows = [header];
     activeMembers().forEach(m=>{
       const t = totalsForMember(m.id);
       const status = t.total.bal>0?'미납':t.total.bal<0?'선납':'완납';
       rows.push([m.name,
+        t.total.start,t.total.startLine,
         t.monthly.charged,t.monthly.paid,t.monthly.bal,
         t.extra.charged,t.extra.paid,t.extra.bal,
         t.event.charged,t.event.paid,t.event.bal,
@@ -1641,10 +1747,10 @@
   }
 
   function exportPaymentsCsv(){
-    const header = ['입금일','회원','구분','귀속월','금액','메모','ID'];
+    const header = ['입금일','회원','구분','귀속월','금액','자동배분내역','선납잔액','메모','ID'];
     const rows = [header];
     [...state.payments].sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(p=>{
-      rows.push([p.date||'', memberName(p.memberId), typeLabel(p.type), p.month||'', p.amount||0, p.memo||'', p.id]);
+      rows.push([p.date||'', memberName(p.memberId), typeLabel(p.type), p.month||'', p.amount||0, allocationSummary(p), num(p.leftover), p.memo||'', p.id]);
     });
     downloadBlob('입금내역_'+todayStr()+'.csv', '\uFEFF'+toCsv(rows), 'text/csv;charset=utf-8;');
   }

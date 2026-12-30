@@ -120,6 +120,25 @@
   <!-- DASHBOARD -->
   <section id="tab-dashboard">
     <div class="grid g3" id="statCards"></div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>통장 잔액 관리 <span class="small">기존 잔액 + 입금 − 지출 / 실측 잔액 기록</span></h2>
+      <div class="grid g3" style="margin-bottom:12px">
+        <div class="stat"><div class="k">현재 통장잔액</div><div class="v pric" id="bankCurrent">0원</div><div class="small muted" id="bankCurrentNote">기준 없음</div></div>
+        <div class="stat"><div class="k">계산상 잔액</div><div class="v" id="bankCalc">0원</div><div class="small muted" id="bankCalcNote">기존 잔액 + 입금 − 지출</div></div>
+        <div class="stat"><div class="k">실측 잔액과 차이</div><div class="v" id="bankDiff">0원</div><div class="small muted" id="bankDiffNote">최근 기록 기준</div></div>
+      </div>
+      <div class="row">
+        <div class="field" style="max-width:190px"><label>기준 날짜</label><input type="date" id="bankDate"></div>
+        <div class="field" style="max-width:210px"><label>실측 통장잔액(원)</label><input type="number" id="bankAmount" min="0" step="1000" placeholder="예: 320000"></div>
+        <div class="field" style="flex:2"><label>메모</label><input type="text" id="bankMemo" placeholder="예: 12월 말 통장 확인"></div>
+        <div style="display:flex;align-items:end"><button class="btn pri" id="bankSave">잔액 기록</button></div>
+      </div>
+      <div class="divider"></div>
+      <div class="section-title">통장잔액 기록 이력</div>
+      <div class="list" id="bankHistory"></div>
+    </div>
+
     <div class="grid g2" style="margin-top:14px">
       <div class="card">
         <h2>회원별 잔액 현황 <span class="small" id="dashMonthLabel"></span></h2>
@@ -215,7 +234,7 @@
     <div class="grid g2">
       <div class="card">
         <h2>모임 회차 정산 등록</h2>
-        <div class="sub">참석 인원 × 40,000원 = 사용 가능 금액. 초과분은 참석자에게 1/N 부과됩니다.</div>
+        <div class="sub">정기 월회비는 <b>전 회원(미참석자 포함)</b> 부과 · 사용 가능 금액은 <b>참석 인원 × 월회비</b> · 초과분은 참석자에게 1/N(천원 단위 반올림) 부과</div>
         <div class="row">
           <div class="field"><label>모임 날짜</label><input type="date" id="mtDate"></div>
           <div class="field"><label>모임명/메모</label><input type="text" id="mtTitle" placeholder="예: 5월 정기모임"></div>
@@ -233,18 +252,19 @@
           <div class="field"><label>1인 월회비(원)</label><input type="number" id="mtFee" min="0" step="1000" value="40000"></div>
         </div>
         <div style="margin-top:12px" class="summary-box" id="mtPreview">
-          <div class="line"><span>참석 인원</span><b id="pvCount">0명</b></div>
-          <div class="line"><span>사용 가능 금액</span><b id="pvBudget">0원</b></div>
+          <div class="line"><span>참석 인원 / 정기회비 부과 대상</span><b id="pvCount">0명 / 전체 0명</b></div>
+          <div class="line"><span>정기 월회비 (미참석자 포함, 전원)</span><b id="pvMonthly">0원</b></div>
+          <div class="line"><span>사용 가능 금액 (참석자 × 월회비)</span><b id="pvBudget">0원</b></div>
           <div class="line"><span>실제 사용 금액</span><b id="pvSpent">0원</b></div>
           <div class="line"><span>초과분</span><b id="pvOver" class="amt-zero">0원</b></div>
-          <div class="line total"><span>1인당 초과 부담금 (참석자 N/1)</span><b id="pvPer">0원</b></div>
+          <div class="line total"><span>1인당 초과 부담금 (참석자 N/1 · 천원 반올림)</span><b id="pvPer">0원</b></div>
           <div class="small muted" id="pvRemainder" style="margin-top:6px"></div>
         </div>
         <div class="toolbar" style="margin-top:12px">
           <button class="btn pri" id="mtSave">회차 정산 저장 (부과 반영)</button>
           <button class="btn ghost" id="mtReset">입력 초기화</button>
         </div>
-        <div class="footer-note">* 저장하면 참석자 개인 원장에 "정기 월회비(해당 월)"와 "모임 초과분(해당 회차)" 부과가 자동 생성됩니다. 같은 회원/같은 월 월회비는 중복 부과되지 않도록 처리됩니다.</div>
+        <div class="footer-note">* 저장하면 <b>전 회원</b>에게 해당 월 정기 월회비(미참석자 포함), <b>참석자</b>에게 모임 초과분(천원 단위 반올림)이 부과됩니다. 같은 회원/같은 월 월회비는 중복 부과되지 않습니다. 이미 저장한 회차에 사용액을 더할 때는 오른쪽 목록의 <b>+ 사용액</b>을 누르세요.</div>
       </div>
 
       <div class="card">
@@ -255,6 +275,26 @@
             <thead><tr><th>날짜</th><th>모임명</th><th class="num">참석</th><th class="num">예산</th><th class="num">사용</th><th class="num">초과</th><th class="num">1인</th><th>관리</th></tr></thead>
             <tbody id="mtList"></tbody>
           </table>
+        </div>
+        <div id="mtAddPanel" class="hidden" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
+          <div class="section-title">선택 회차에 사용금액 더하기</div>
+          <div class="notice" id="mtAddInfo"></div>
+          <div class="row" style="margin-top:10px">
+            <div class="field" style="max-width:170px"><label>추가 날짜</label><input type="date" id="mtAddDate"></div>
+            <div class="field" style="max-width:190px"><label>추가 사용 금액(원)</label><input type="number" id="mtAddAmount" min="0" step="1000" placeholder="예: 30000"></div>
+            <div class="field" style="flex:1"><label>메모(선택)</label><input type="text" id="mtAddMemo" placeholder="예: 술값 추가, 2차"></div>
+          </div>
+          <div class="summary-box" style="margin-top:10px">
+            <div class="line"><span>기존 사용액 → 새 사용액</span><b id="addPvSpent">0원</b></div>
+            <div class="line"><span>기존 초과분 → 새 초과분</span><b id="addPvOver">0원</b></div>
+            <div class="line"><span>기존 1인 부담 → 새 1인 부담</span><b id="addPvPer">0원</b></div>
+            <div class="line total"><span>참석자 1인당 추가 부과</span><b id="addPvDelta" class="amt-pos">0원</b></div>
+            <div class="small muted" id="addPvNote" style="margin-top:6px"></div>
+          </div>
+          <div class="toolbar" style="margin-top:10px">
+            <button class="btn pri" id="mtAddSave">추가 사용 저장 (차액 부과)</button>
+            <button class="btn ghost" id="mtAddCancel">취소</button>
+          </div>
         </div>
       </div>
     </div>
@@ -369,6 +409,11 @@
           <div class="field"><label>기본 월회비(원)</label><input type="number" id="setMonthlyFee" min="0" step="1000"></div>
           <div class="field"><label>모임명</label><input type="text" id="setGroupName" placeholder="예: ○○모임"></div>
         </div>
+        <div class="row" style="margin-top:8px">
+          <div class="field"><label>기존(앱 시작 전) 통장잔액(원)</label><input type="number" id="setOpeningBalance" min="0" step="1000" placeholder="0"></div>
+          <div class="field"><label>N/1 반올림 단위(원)</label><input type="number" id="setRoundUnit" min="100" step="100" value="1000"></div>
+        </div>
+        <div class="small muted" style="margin-top:6px">* 정기 월회비는 미참석자 포함 전원 부과 · 초과분/경조사 1/N은 천원 단위로 반올림합니다.</div>
         <div style="margin-top:10px"><button class="btn pri" id="saveSettings">설정 저장</button></div>
         <div class="divider"></div>
         <div class="section-title">회원 명단 (9명)</div>
@@ -391,6 +436,7 @@
           <button class="btn ghost" id="exportMembersCsv">회원별 잔액 CSV</button>
           <button class="btn ghost" id="exportPaymentsCsv">입금 내역 CSV</button>
           <button class="btn ghost" id="exportChargesCsv">부과 내역 CSV</button>
+          <button class="btn ghost" id="exportBankCsv">통장잔액 이력 CSV</button>
         </div>
         <div class="divider"></div>
         <div class="section-title">데이터 초기화</div>
@@ -411,7 +457,7 @@
   </section>
 
   <div class="footer-note">
-    ※ 계산 규칙: 사용 가능 금액 = 참석 인원 × 월회비. 초과분 = 실제 사용액 - 사용 가능 금액(0 미만이면 0). 초과분은 참석자에게 1/N 부과(원 단위 나머지는 앞순서부터 1원씩 배분). 잔액 = 부과액 - 납부액.
+    ※ 계산 규칙: 정기 월회비는 <b>참석 여부와 무관하게 전 회원</b>에게 매월 부과. 사용 가능 금액 = 참석 인원 × 월회비. 초과분 = 실제 사용액 - 사용 가능 금액(0 미만이면 0). 초과분 및 경조사 1/N 금액은 <b>천원 단위로 반올림</b>해 참석자/대상자에게 동일 부과. 잔액 = 부과액 - 납부액. 계산상 통장잔액 = 기존 잔액 + 총 입금 - (모임 사용액 + 경조사 총액).
   </div>
 </div>
 
@@ -448,13 +494,14 @@
   function fresh(){
     const now = todayStr();
     return {
-      version: 1,
-      settings: { monthlyFee: 40000, groupName: '모임' },
+      version: 2,
+      settings: { monthlyFee: 40000, groupName: '모임', openingBalance: 0, roundUnit: 1000 },
       members: DEFAULT_MEMBERS.map((name,i)=>({ id:'m'+(i+1), name, active:true })),
       meetings: [],
       events: [],
       charges: [],
       payments: [],
+      balances: [],
       createdAt: now,
       updatedAt: now
     };
@@ -462,19 +509,24 @@
   function migrate(d){
     const base = fresh();
     if(!d || typeof d !== 'object') return base;
-    d.version = 1;
+    d.version = 2;
     d.settings = Object.assign(base.settings, d.settings||{});
+    d.settings.monthlyFee = num(d.settings.monthlyFee) || 40000;
+    d.settings.openingBalance = num(d.settings.openingBalance) || 0;
+    d.settings.roundUnit = num(d.settings.roundUnit) || 1000;
     d.members = Array.isArray(d.members) && d.members.length ? d.members : base.members;
     d.meetings = Array.isArray(d.meetings) ? d.meetings : [];
     d.events = Array.isArray(d.events) ? d.events : [];
     d.charges = Array.isArray(d.charges) ? d.charges : [];
     d.payments = Array.isArray(d.payments) ? d.payments : [];
+    d.balances = Array.isArray(d.balances) ? d.balances : [];
     return d;
   }
 
   let state = load();
   let selectedMemberId = state.members[0]?.id || null;
   let editingPaymentId = null;
+  let addSpentMeetingId = null;
 
   function save(){
     state.updatedAt = todayStr();
@@ -485,14 +537,32 @@
   function getMember(id){ return state.members.find(m=>m.id===id); }
   function activeMembers(){ return state.members.filter(m=>m.active!==false); }
 
-  function splitAmount(total, ids){
+  function roundUnit(v, unit){
+    const u = Math.max(1, num(unit) || 1000);
+    return Math.round(num(v) / u) * u;
+  }
+  // 1/N 금액을 지정 단위(기본 천원)로 반올림해 전원 동일 부과
+  function splitRounded(total, ids, unit){
     const n = ids.length;
-    if(n<=0) return {};
-    const base = Math.floor(total / n);
-    let rem = total - base * n;
+    const per = n>0 ? roundUnit(num(total)/n, unit || state.settings.roundUnit || 1000) : 0;
     const out = {};
-    ids.forEach(id => { out[id] = base + (rem>0?1:0); if(rem>0) rem--; });
-    return out;
+    if(n>0) ids.forEach(id => { out[id] = per; });
+    return { shares: out, per, sum: per*n, diff: n>0 ? (per*n - num(total)) : 0 };
+  }
+  function meetingChargedSum(mt, mid){
+    return sum(state.charges.filter(c=>c.refType==='meeting' && c.refId===mt.id && c.memberId===mid), c=>num(c.amount));
+  }
+  function calcSpentTotal(){
+    return sum(state.meetings, m=>num(m.spent||0)) + sum(state.events, e=>num(e.total||0));
+  }
+  function calcBank(){
+    const opening = num(state.settings.openingBalance) || 0;
+    const paid = sum(state.payments, p=>num(p.amount));
+    const spent = calcSpentTotal();
+    const calc = opening + paid - spent;
+    const sorted = [...state.balances].sort((a,b)=>(a.date||'').localeCompare(b.date||'') || (a.createdAt||0)-(b.createdAt||0));
+    const last = sorted.length ? sorted[sorted.length-1] : null;
+    return { opening, paid, spent, calc, last, current: last ? num(last.amount) : calc, diff: last ? (num(last.amount) - calc) : 0 };
   }
 
   // ---------- calculations ----------
@@ -535,6 +605,7 @@
   function render(){
     renderTabs();
     renderDashboard();
+    renderBank();
     renderMembers();
     renderMemberDetail();
     renderMeeting();
@@ -622,6 +693,59 @@
         <div class="right"><b style="color:var(--ok)">${won(p.amount)}</b></div>
       </div>
     `).join('') : '<div class="muted small">입금 내역이 없습니다.</div>';
+  }
+
+  function renderBank(){
+    const b = calcBank();
+    document.getElementById('bankCurrent').textContent = won(b.current);
+    document.getElementById('bankCurrentNote').textContent = b.last ? ('최근 실측: '+esc(b.last.date||'-')) : '실측 기록 없음 → 계산상 잔액 표시';
+    document.getElementById('bankCalc').textContent = won(b.calc);
+    document.getElementById('bankCalcNote').textContent = '기존 '+won(b.opening)+' + 입금 '+won(b.paid)+' - 지출 '+won(b.spent);
+    const diffEl = document.getElementById('bankDiff');
+    diffEl.textContent = b.last ? (b.diff>0?'+':'')+won(b.diff) : '-';
+    diffEl.className = 'v ' + (!b.last ? '' : b.diff===0 ? 'okc' : 'badc');
+    document.getElementById('bankDiffNote').textContent = b.last ? '실측 − 계산상 (기존 잔액/누락 확인용)' : '실측 잔액을 입력하면 비교됩니다';
+
+    const bd = document.getElementById('bankDate'); if(!bd.value) bd.value = todayStr();
+    const list = [...state.balances].sort((a,b)=>(b.date||'').localeCompare(a.date||'') || (b.createdAt||0)-(a.createdAt||0));
+    document.getElementById('bankHistory').innerHTML = list.length ? list.slice(0,10).map(x=>`
+      <div class="list-item">
+        <div>
+          <div class="name">${esc(x.date||'-')} <span class="muted" style="font-weight:600">${esc(x.memo||'통장 잔액 확인')}</span></div>
+          <div class="small">계산상 잔액 대비 ${(num(x.amount)-b.calc)>0?'+':''}${won(num(x.amount)-b.calc)}</div>
+        </div>
+        <div class="right" style="display:flex;gap:8px;align-items:center">
+          <b style="color:var(--pri)">${won(x.amount)}</b>
+          <button class="btn sm danger" data-del-bank="${esc(x.id)}">삭제</button>
+        </div>
+      </div>
+    `).join('') : '<div class="notice">아직 입력한 통장잔액이 없습니다. 위에서 현재 잔액을 기록해 두면 입금/지출과 대조할 수 있습니다.</div>';
+    document.querySelectorAll('[data-del-bank]').forEach(btn=>btn.onclick=()=>deleteBank(btn.dataset.delBank));
+
+    document.getElementById('bankSave').onclick = saveBank;
+  }
+
+  function saveBank(){
+    const amount = Math.max(0, Math.floor(num(document.getElementById('bankAmount').value)));
+    if(amount<=0){ alert('통장잔액을 입력하세요.'); return; }
+    state.balances.push({
+      id: uid('bal'),
+      date: document.getElementById('bankDate').value || todayStr(),
+      amount,
+      memo: document.getElementById('bankMemo').value.trim(),
+      createdAt: Date.now()
+    });
+    document.getElementById('bankAmount').value = '';
+    document.getElementById('bankMemo').value = '';
+    save();
+  }
+
+  function deleteBank(id){
+    const x = state.balances.find(v=>v.id===id);
+    if(!x) return;
+    if(!confirm('이 통장잔액 기록을 삭제할까요?\n\n'+(x.date||'')+' / '+won(x.amount))) return;
+    state.balances = state.balances.filter(v=>v.id!==id);
+    save();
   }
 
   function renderMembers(){
@@ -729,6 +853,10 @@
     document.getElementById('mtFee').oninput=()=>{ document.getElementById('mtFee').dataset.touched='1'; updateMeetingPreview(); };
     document.getElementById('mtSave').onclick=saveMeeting;
     document.getElementById('mtReset').onclick=resetMeetingForm;
+    document.getElementById('mtAddAmount').oninput=updateAddSpentPreview;
+    document.getElementById('mtAddSave').onclick=saveAddSpent;
+    document.getElementById('mtAddCancel').onclick=closeAddSpent;
+    if(addSpentMeetingId) updateAddSpentPreview();
     updateMeetingPreview();
     renderMeetingList();
   }
@@ -739,27 +867,54 @@
     const fee = Math.max(0, Math.floor(num(document.getElementById('mtFee').value)));
     const budget = attendeeIds.length * fee;
     const overage = Math.max(0, spent - budget);
-    const shares = splitAmount(overage, attendeeIds);
+    const split = splitRounded(overage, attendeeIds);
     return {
       date: document.getElementById('mtDate').value || todayStr(),
       title: document.getElementById('mtTitle').value.trim(),
-      attendeeIds, spent, feePerPerson: fee, budget, overage, shares
+      attendeeIds, spent, feePerPerson: fee, budget, overage, split,
+      monthlyTotal: activeMembers().length * fee
     };
   }
 
   function updateMeetingPreview(){
     const f = getMeetingForm();
     document.getElementById('mtAttendeeCount').textContent = '('+f.attendeeIds.length+'명)';
-    document.getElementById('pvCount').textContent = f.attendeeIds.length+'명';
+    document.getElementById('pvCount').textContent = f.attendeeIds.length+'명 / 전체 '+activeMembers().length+'명';
+    document.getElementById('pvMonthly').textContent = won(f.monthlyTotal)+' (전원 '+won(f.feePerPerson)+')';
     document.getElementById('pvBudget').textContent = won(f.budget);
     document.getElementById('pvSpent').textContent = won(f.spent);
     const overEl = document.getElementById('pvOver');
     overEl.textContent = won(f.overage);
     overEl.className = f.overage>0 ? 'amt-pos' : 'amt-zero';
-    const per = f.attendeeIds.length>0 ? Math.floor(f.overage / f.attendeeIds.length) : 0;
-    const rem = f.attendeeIds.length>0 ? (f.overage % f.attendeeIds.length) : 0;
-    document.getElementById('pvPer').textContent = won(per) + (rem>0 ? ' (+1원씩 '+rem+'명)' : '');
-    document.getElementById('pvRemainder').textContent = rem>0 ? '* '+rem+'명은 '+won(per+1)+', 나머지 '+(f.attendeeIds.length-rem)+'명은 '+won(per)+' 부과됩니다.' : (f.overage>0 && f.attendeeIds.length>0 ? '* 참석자 전원 동일 금액 부과' : '');
+    document.getElementById('pvPer').textContent = won(f.split.per) + (f.attendeeIds.length>0 ? ' × '+f.attendeeIds.length+'명 = '+won(f.split.sum) : '');
+    let note = '';
+    if(f.overage>0 && f.attendeeIds.length>0){
+      note = '* 천원 단위 반올림 부과 (실제 초과분 '+won(f.overage)+' 대비 '+(f.split.diff>=0?'+':'')+won(f.split.diff)+')';
+      if(f.split.per===0) note += ' → 1인 부담 0원으로 초과분 부과 없음';
+    }
+    document.getElementById('pvRemainder').textContent = note;
+  }
+
+  function chargeMonthlyForMonth(month, fee, date){
+    let created = 0, skipped = 0;
+    activeMembers().forEach(m=>{
+      const exists = state.charges.some(c=>c.memberId===m.id && c.type==='monthly' && c.month===month);
+      if(exists){ skipped++; return; }
+      state.charges.push({
+        id: uid('ch'),
+        memberId: m.id,
+        type: 'monthly',
+        amount: fee,
+        date: date || (month+'-01'),
+        month: month,
+        label: monthLabel(month) + ' 정기 월회비',
+        refType: 'monthly-auto',
+        refId: month,
+        createdAt: Date.now()
+      });
+      created++;
+    });
+    return { created, skipped };
   }
 
   function saveMeeting(){
@@ -767,19 +922,20 @@
     if(!f.date){ alert('모임 날짜를 입력하세요.'); return; }
     if(f.attendeeIds.length===0){ alert('참석자를 1명 이상 선택하세요.'); return; }
     if(f.spent<=0){ if(!confirm('실제 사용 금액이 0원입니다. 그래도 저장할까요?')) return; }
-    const perBase = f.attendeeIds.length>0 ? Math.floor(f.overage / f.attendeeIds.length) : 0;
-    const rem = f.attendeeIds.length>0 ? (f.overage % f.attendeeIds.length) : 0;
+    const mKey = monthStr(f.date);
+    const monthlyCreated = activeMembers().filter(m=>!state.charges.some(c=>c.memberId===m.id && c.type==='monthly' && c.month===mKey)).length;
     const msg = [
       '모임 회차를 저장할까요?',
       '',
       '날짜: '+f.date,
-      '참석: '+f.attendeeIds.length+'명',
-      '사용 가능 금액: '+won(f.budget),
+      '참석: '+f.attendeeIds.length+'명 / 정기회비 대상: 전 '+activeMembers().length+'명',
+      '정기 월회비: '+won(f.feePerPerson)+' × '+activeMembers().length+'명 (미참석자 포함)'+(monthlyCreated?' [신규 부과 '+monthlyCreated+'명]':' [이미 부과됨]'),
+      '사용 가능 금액: '+won(f.budget)+' (참석자 '+f.attendeeIds.length+'명분)',
       '실제 사용 금액: '+won(f.spent),
       '초과분: '+won(f.overage),
-      f.overage>0 ? ('1인 부담: '+won(perBase)+(rem?(' (+1원 '+rem+'명)'):'') ) : '초과분 없음 (부과 없음)',
+      f.overage>0 ? ('1인 부담: '+won(f.split.per)+' (천원 단위 반올림 × '+f.attendeeIds.length+'명 = '+won(f.split.sum)+')') : '초과분 없음 (부과 없음)',
       '',
-      '* 초과분만 참석자에게 부과됩니다. 정기 월회비는 [설정/백업] 또는 아래 "월회비 일괄 부과"로 별도 관리하세요.'
+      '* 정기 월회비는 참석 여부와 무관하게 전원 부과, 초과분은 참석자에게만 부과됩니다.'
     ].join('\n');
     if(!confirm(msg)) return;
 
@@ -792,22 +948,25 @@
       budget: f.budget,
       spent: f.spent,
       overage: f.overage,
+      perPerson: f.split.per,
+      spentLogs: [{ date: todayStr(), amount: f.spent, memo: '최초 정산', createdAt: Date.now() }],
       createdAt: Date.now()
     };
     state.meetings.push(meeting);
 
-    // create overage charges for attendees
-    if(f.overage > 0){
-      f.attendeeIds.forEach((mid, idx)=>{
-        const amount = f.shares[mid] || 0;
-        if(amount <= 0) return;
+    // 1) 정기 월회비: 미참석자 포함 전 회원 부과 (해당 월 중복 방지)
+    chargeMonthlyForMonth(mKey, f.feePerPerson, f.date);
+
+    // 2) 초과분: 참석자에게 1/N (천원 단위 반올림)
+    if(f.split.per > 0){
+      f.attendeeIds.forEach(mid=>{
         state.charges.push({
           id: uid('ch'),
           memberId: mid,
           type: 'extra',
-          amount: amount,
+          amount: f.split.per,
           date: f.date,
-          month: monthStr(f.date),
+          month: mKey,
           label: (meeting.title) + ' 초과분',
           refType: 'meeting',
           refId: meeting.id,
@@ -817,7 +976,7 @@
     }
     save();
     resetMeetingForm();
-    alert('모임 회차가 저장되었습니다.' + (f.overage>0 ? (' 초과분 '+won(f.overage)+'이 참석자 '+f.attendeeIds.length+'명에게 부과되었습니다.') : ' 초과분이 없어 추가 부과는 없습니다.'));
+    alert('모임 회차가 저장되었습니다.\n\n정기 월회비 '+won(f.feePerPerson)+'을 전 회원(미참석자 포함)에게 부과했습니다.' + (f.split.per>0 ? ('\n초과분 1인 '+won(f.split.per)+'을 참석자 '+f.attendeeIds.length+'명에게 부과했습니다.') : '\n초과분 부과는 없습니다.'));
   }
 
   function resetMeetingForm(){
@@ -833,20 +992,120 @@
   function renderMeetingList(){
     const list = [...state.meetings].sort((a,b)=>(b.date||'').localeCompare(a.date||'') || (b.createdAt||0)-(a.createdAt||0));
     document.getElementById('mtList').innerHTML = list.length ? list.map(mt=>{
-      const perBase = mt.attendeeIds.length?Math.floor((mt.overage||0)/mt.attendeeIds.length):0;
-      const rem = mt.attendeeIds.length?((mt.overage||0)%mt.attendeeIds.length):0;
+      const per = num(mt.perPerson) || splitRounded(mt.overage||0, mt.attendeeIds||[]).per;
+      const adds = (mt.spentLogs||[]).filter(l=>l.memo!=='최초 정산').length;
       return `<tr>
         <td>${esc(mt.date||'-')}</td>
-        <td><div>${esc(mt.title||'')}</div><div class="small muted">${esc((mt.attendeeIds||[]).map(id=>memberName(id)).join(', '))}</div></td>
+        <td><div>${esc(mt.title||'')}</div><div class="small muted">${esc((mt.attendeeIds||[]).map(id=>memberName(id)).join(', '))}</div>${adds?`<div class="small" style="color:var(--pri)">사용액 추가 ${adds}회</div>`:''}</td>
         <td class="num">${(mt.attendeeIds||[]).length}명</td>
         <td class="num">${won(mt.budget||0)}</td>
         <td class="num">${won(mt.spent||0)}</td>
         <td class="num">${(mt.overage||0)>0?'<span class="amt-pos">'+won(mt.overage)+'</span>':'0원'}</td>
-        <td class="num">${(mt.overage||0)>0?won(perBase)+(rem?'<span class="small"> +1원</span>':''):'-'}</td>
-        <td><button class="btn sm danger" data-del-mt="${esc(mt.id)}">삭제</button></td>
+        <td class="num">${per>0?won(per):'-'}</td>
+        <td class="nowrap"><button class="btn sm ghost" data-add-mt="${esc(mt.id)}">+ 사용액</button> <button class="btn sm danger" data-del-mt="${esc(mt.id)}">삭제</button></td>
       </tr>`;
     }).join('') : '<tr><td colspan="8" class="muted">등록된 모임 회차가 없습니다.</td></tr>';
     document.querySelectorAll('[data-del-mt]').forEach(btn=>btn.onclick=()=>deleteMeeting(btn.dataset.delMt));
+    document.querySelectorAll('[data-add-mt]').forEach(btn=>btn.onclick=()=>openAddSpent(btn.dataset.addMt));
+  }
+
+  function openAddSpent(id){
+    addSpentMeetingId = id;
+    const mt = state.meetings.find(m=>m.id===id);
+    if(!mt) return;
+    const per = num(mt.perPerson) || splitRounded(mt.overage||0, mt.attendeeIds||[]).per;
+    document.getElementById('mtAddInfo').innerHTML =
+      '<b>'+esc(mt.title||'')+'</b> ('+esc(mt.date||'')+') · 참석 '+mt.attendeeIds.length+'명 · 예산 '+won(mt.budget||0)+
+      '<br>현재 사용 '+won(mt.spent||0)+' / 초과 '+won(mt.overage||0)+' / 1인 부담 '+won(per)+
+      ((mt.spentLogs||[]).length>1 ? '<br><span class="small">추가 이력: '+esc((mt.spentLogs||[]).slice(1).map(l=>(l.date||'')+' +'+won(l.amount)+(l.memo?'('+l.memo+')':'')).join(', '))+'</span>' : '');
+    document.getElementById('mtAddAmount').value = '';
+    document.getElementById('mtAddMemo').value = '';
+    const ad = document.getElementById('mtAddDate'); if(!ad.value) ad.value = todayStr();
+    document.getElementById('mtAddPanel').classList.remove('hidden');
+    updateAddSpentPreview();
+    document.getElementById('mtAddPanel').scrollIntoView({behavior:'smooth', block:'nearest'});
+  }
+  function closeAddSpent(){
+    addSpentMeetingId = null;
+    document.getElementById('mtAddPanel').classList.add('hidden');
+  }
+  function updateAddSpentPreview(){
+    const mt = state.meetings.find(m=>m.id===addSpentMeetingId);
+    if(!mt) return;
+    const add = Math.max(0, Math.floor(num(document.getElementById('mtAddAmount').value)));
+    const n = (mt.attendeeIds||[]).length;
+    const newSpent = num(mt.spent||0) + add;
+    const newOver = Math.max(0, newSpent - num(mt.budget||0));
+    const oldPer = num(mt.perPerson) || splitRounded(mt.overage||0, mt.attendeeIds||[]).per;
+    const newSplit = splitRounded(newOver, mt.attendeeIds||[]);
+    // 실제 부과 기준(레거시 포함)과의 차액
+    const maxCharged = n ? Math.max(0, ...mt.attendeeIds.map(mid=>meetingChargedSum(mt, mid))) : 0;
+    const delta = Math.max(0, newSplit.per - maxCharged);
+    document.getElementById('addPvSpent').textContent = won(mt.spent||0)+' → '+won(newSpent);
+    document.getElementById('addPvOver').textContent = won(mt.overage||0)+' → '+won(newOver);
+    document.getElementById('addPvPer').textContent = won(oldPer)+' → '+won(newSplit.per);
+    const dEl = document.getElementById('addPvDelta');
+    dEl.textContent = won(delta)+(n?' × '+n+'명':'');
+    dEl.className = delta>0 ? 'amt-pos' : 'amt-zero';
+    document.getElementById('addPvNote').textContent = add>0
+      ? '* 천원 단위 반올림 기준. 실제 초과분 '+won(newOver)+' 대비 1인 부과 합계 '+won(newSplit.sum)+' (차이 '+(newSplit.diff>=0?'+':'')+won(newSplit.diff)+')'
+      : '* 추가할 금액을 입력하세요.';
+  }
+
+  function saveAddSpent(){
+    const mt = state.meetings.find(m=>m.id===addSpentMeetingId);
+    if(!mt) return;
+    const add = Math.max(0, Math.floor(num(document.getElementById('mtAddAmount').value)));
+    if(add<=0){ alert('추가할 사용 금액을 입력하세요.'); return; }
+    const ids = mt.attendeeIds||[];
+    if(ids.length===0){ alert('이 회차에는 참석자가 없습니다.'); return; }
+    const newSpent = num(mt.spent||0) + add;
+    const newOver = Math.max(0, newSpent - num(mt.budget||0));
+    const split = splitRounded(newOver, ids);
+    const date = document.getElementById('mtAddDate').value || todayStr();
+    const memo = document.getElementById('mtAddMemo').value.trim();
+
+    let addedCount = 0, addedTotal = 0, reducedCount = 0;
+    ids.forEach(mid=>{
+      const existing = meetingChargedSum(mt, mid);
+      const diff = split.per - existing;
+      if(diff > 0){
+        state.charges.push({
+          id: uid('ch'),
+          memberId: mid,
+          type: 'extra',
+          amount: diff,
+          date: date,
+          month: monthStr(mt.date),
+          label: (mt.title||'모임') + ' 추가 사용분' + (memo?' ('+memo+')':''),
+          refType: 'meeting',
+          refId: mt.id,
+          createdAt: Date.now()
+        });
+        addedCount++; addedTotal += diff;
+      } else if(diff < 0){
+        // 기존 부과가 더 큰 경우(구 버전 1원 배분 등) 차액만큼 줄임
+        let remain = -diff;
+        const list = state.charges.filter(c=>c.refType==='meeting' && c.refId===mt.id && c.memberId===mid);
+        for(const c of list){
+          if(remain<=0) break;
+          const cut = Math.min(num(c.amount), remain);
+          c.amount = num(c.amount) - cut;
+          remain -= cut;
+          if(c.amount<=0) state.charges = state.charges.filter(x=>x.id!==c.id);
+        }
+        reducedCount++;
+      }
+    });
+    mt.spent = newSpent;
+    mt.overage = newOver;
+    mt.perPerson = split.per;
+    if(!Array.isArray(mt.spentLogs)) mt.spentLogs = [];
+    mt.spentLogs.push({ date, amount: add, memo, createdAt: Date.now() });
+    save();
+    closeAddSpent();
+    alert('사용금액 '+won(add)+' 추가 저장되었습니다.\n\n새 사용액: '+won(newSpent)+'\n새 초과분: '+won(newOver)+'\n1인 부담: '+won(split.per)+
+      '\n\n추가 부과: '+addedCount+'명 × '+won(addedTotal/Math.max(1,addedCount))+(reducedCount?('\n부과 조정(감소): '+reducedCount+'명'):''));
   }
 
   function deleteMeeting(id){
@@ -887,11 +1146,11 @@
     if(mode==='all') ids = activeMembers().map(m=>m.id);
     else ids = [...document.querySelectorAll('.ev-tg:checked')].map(c=>c.value);
     const total = Math.max(0, Math.floor(num(document.getElementById('evTotal').value)));
-    const shares = splitAmount(total, ids);
+    const split = splitRounded(total, ids);
     return {
       date: document.getElementById('evDate').value || todayStr(),
       title: document.getElementById('evTitle').value.trim(),
-      total, mode, targetIds: ids, shares
+      total, mode, targetIds: ids, split
     };
   }
 
@@ -900,10 +1159,10 @@
     document.getElementById('evTargetCount').textContent = '('+f.targetIds.length+'명)';
     document.getElementById('evPvCount').textContent = f.targetIds.length+'명';
     document.getElementById('evPvTotal').textContent = won(f.total);
-    const per = f.targetIds.length?Math.floor(f.total/f.targetIds.length):0;
-    const rem = f.targetIds.length?(f.total%f.targetIds.length):0;
-    document.getElementById('evPvPer').textContent = won(per) + (rem>0 ? ' (+1원씩 '+rem+'명)' : '');
-    document.getElementById('evPvRemainder').textContent = rem>0 ? '* '+rem+'명은 '+won(per+1)+', 나머지 '+(f.targetIds.length-rem)+'명은 '+won(per)+' 부과됩니다.' : '';
+    document.getElementById('evPvPer').textContent = won(f.split.per) + ' × '+f.targetIds.length+'명 = '+won(f.split.sum);
+    document.getElementById('evPvRemainder').textContent = f.total>0 && f.targetIds.length>0
+      ? '* 1/N 금액을 천원 단위로 반올림 부과 (총액 '+won(f.total)+' 대비 '+(f.split.diff>=0?'+':'')+won(f.split.diff)+')'
+      : '';
   }
 
   function saveEvent(){
@@ -911,9 +1170,8 @@
     if(!f.title){ alert('항목명을 입력하세요. (예: ○○ 결혼 축의금)'); return; }
     if(f.total<=0){ alert('총 금액을 입력하세요.'); return; }
     if(f.targetIds.length===0){ alert('대상자를 1명 이상 선택하세요.'); return; }
-    const per = Math.floor(f.total/f.targetIds.length);
-    const rem = f.total%f.targetIds.length;
-    if(!confirm('추가회비를 부과할까요?\n\n'+f.title+'\n총 '+won(f.total)+' / 대상 '+f.targetIds.length+'명\n1인 '+won(per)+(rem?(' (+1원 '+rem+'명)'):'') )) return;
+    const per = f.split.per;
+    if(!confirm('추가회비를 부과할까요?\n\n'+f.title+'\n총 '+won(f.total)+' / 대상 '+f.targetIds.length+'명\n1인 '+won(per)+' (천원 단위 반올림)\n부과 합계 '+won(f.split.sum))) return;
 
     const ev = {
       id: uid('ev'),
@@ -922,11 +1180,12 @@
       total: f.total,
       mode: f.mode,
       targetIds: f.targetIds,
+      perPerson: per,
       createdAt: Date.now()
     };
     state.events.push(ev);
     f.targetIds.forEach(mid=>{
-      const amount = f.shares[mid] || 0;
+      const amount = f.split.shares[mid] || 0;
       if(amount<=0) return;
       state.charges.push({
         id: uid('ch'),
@@ -957,14 +1216,13 @@
   function renderEventList(){
     const list = [...state.events].sort((a,b)=>(b.date||'').localeCompare(a.date||'') || (b.createdAt||0)-(a.createdAt||0));
     document.getElementById('evList').innerHTML = list.length ? list.map(ev=>{
-      const per = ev.targetIds.length?Math.floor(ev.total/ev.targetIds.length):0;
-      const rem = ev.targetIds.length?(ev.total%ev.targetIds.length):0;
+      const per = num(ev.perPerson) || splitRounded(ev.total||0, ev.targetIds||[]).per;
       return `<tr>
         <td>${esc(ev.date||'-')}</td>
         <td><div>${esc(ev.title||'')}</div><div class="small muted">${esc((ev.targetIds||[]).map(memberName).join(', '))}</div></td>
         <td class="num">${won(ev.total||0)}</td>
         <td class="num">${(ev.targetIds||[]).length}명</td>
-        <td class="num">${won(per)}${rem?'<span class="small"> +1원</span>':''}</td>
+        <td class="num">${won(per)}</td>
         <td><button class="btn sm danger" data-del-ev="${esc(ev.id)}">삭제</button></td>
       </tr>`;
     }).join('') : '<tr><td colspan="6" class="muted">등록된 경조사/추가회비가 없습니다.</td></tr>';
@@ -1136,6 +1394,8 @@
   function renderSettings(){
     document.getElementById('setMonthlyFee').value = num(state.settings.monthlyFee) || 40000;
     document.getElementById('setGroupName').value = state.settings.groupName || '';
+    document.getElementById('setOpeningBalance').value = num(state.settings.openingBalance) || 0;
+    document.getElementById('setRoundUnit').value = num(state.settings.roundUnit) || 1000;
     const list = document.getElementById('memberNameList');
     list.innerHTML = state.members.map((m,idx)=>`
       <div class="row" style="margin-bottom:8px;align-items:center">
@@ -1148,6 +1408,8 @@
     document.getElementById('saveSettings').onclick = ()=>{
       state.settings.monthlyFee = Math.max(0, Math.floor(num(document.getElementById('setMonthlyFee').value))) || 40000;
       state.settings.groupName = document.getElementById('setGroupName').value.trim() || '모임';
+      state.settings.openingBalance = Math.max(0, Math.floor(num(document.getElementById('setOpeningBalance').value)));
+      state.settings.roundUnit = Math.max(100, Math.floor(num(document.getElementById('setRoundUnit').value))) || 1000;
       save();
       alert('설정이 저장되었습니다.');
     };
@@ -1165,6 +1427,7 @@
     document.getElementById('exportMembersCsv').onclick = exportMembersCsv;
     document.getElementById('exportPaymentsCsv').onclick = exportPaymentsCsv;
     document.getElementById('exportChargesCsv').onclick = exportChargesCsv;
+    document.getElementById('exportBankCsv').onclick = exportBankCsv;
     document.getElementById('resetAll').onclick = resetAll;
 
     // monthly batch charge UI (inject once)
@@ -1181,7 +1444,7 @@
       wrap.style.marginTop = '14px';
       wrap.innerHTML = `
         <h2>정기 월회비 일괄 부과</h2>
-        <div class="sub">선택한 회원에게 해당 월의 정기 월회비를 부과합니다. (이미 같은 월에 부과된 회원은 중복 부과되지 않습니다)</div>
+        <div class="sub">모임 회차 저장 시 전 회원에게 자동 부과되지만, 모임이 없던 달 등에 직접 부과할 때 사용합니다. (해당 월 이미 부과된 회원은 자동 건너뜀)</div>
         <div class="row">
           <div class="field" style="max-width:200px"><label>귀속 월</label><input type="month" id="batchMonth"></div>
           <div class="field" style="max-width:200px"><label>1인 회비(원)</label><input type="number" id="batchFee" min="0" step="1000"></div>
@@ -1223,7 +1486,7 @@
 
     let created = 0, skipped = 0;
     ids.forEach(mid=>{
-      const exists = state.charges.some(c=>c.memberId===mid && c.type==='monthly' && c.month===month && c.refType==='monthly-batch');
+      const exists = state.charges.some(c=>c.memberId===mid && c.type==='monthly' && c.month===month);
       if(exists){ skipped++; return; }
       state.charges.push({
         id: uid('ch'),
@@ -1327,6 +1590,16 @@
     downloadBlob('부과내역_'+todayStr()+'.csv', '\uFEFF'+toCsv(rows), 'text/csv;charset=utf-8;');
   }
 
+  function exportBankCsv(){
+    const b = calcBank();
+    const header = ['날짜','실측 통장잔액','계산상 잔액','차이','메모','ID'];
+    const rows = [header];
+    [...state.balances].sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(x=>{
+      rows.push([x.date||'', num(x.amount), b.calc, num(x.amount)-b.calc, x.memo||'', x.id]);
+    });
+    downloadBlob('통장잔액이력_'+todayStr()+'.csv', '\uFEFF'+toCsv(rows), 'text/csv;charset=utf-8;');
+  }
+
   function resetAll(){
     if(!confirm('정말 전체 데이터를 초기화할까요?\n\n입금/모임/경조사/부과 기록이 모두 삭제됩니다.')) return;
     if(!confirm('마지막 확인입니다. 초기화 후에는 되돌릴 수 없습니다. (JSON 백업을 먼저 권장)')) return;
@@ -1342,7 +1615,7 @@
     try{ bytes = (localStorage.getItem(STORAGE_KEY) || '').length * 2; }catch(e){}
     const kb = (bytes/1024).toFixed(1);
     const el = document.getElementById('storageInfo');
-    if(el) el.textContent = '저장 키: '+STORAGE_KEY+' · 사용량(대략): '+kb+' KB · 회원 '+state.members.length+'명 / 부과 '+state.charges.length+'건 / 입금 '+state.payments.length+'건';
+    if(el) el.textContent = '저장 키: '+STORAGE_KEY+' · 사용량(대략): '+kb+' KB · 회원 '+state.members.length+'명 / 부과 '+state.charges.length+'건 / 입금 '+state.payments.length+'건 / 잔액기록 '+state.balances.length+'건';
   }
 
   // ---------- init ----------

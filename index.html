@@ -104,7 +104,7 @@
 </head>
 <body>
 <header>
-  <h1>모임 개인회비 관리</h1>
+  <h1>모임 개인회비 관리 <span id="appVersionBadge" style="font-size:12px;font-weight:700;background:rgba(255,255,255,.22);padding:3px 9px;border-radius:999px;vertical-align:middle">v2.1.0</span></h1>
   <p>회원 9명 · 월회비 40,000원 · 모임 초과분 1/N · 경조사 추가회비 개인별 관리</p>
 </header>
 <div class="wrap">
@@ -248,9 +248,20 @@
         <div class="attendees" id="mtAttendees"></div>
         <div class="divider"></div>
         <div class="row">
-          <div class="field"><label>실제 사용 금액(원)</label><input type="number" id="mtSpent" min="0" step="1000" placeholder="230000"></div>
+          <div class="field"><label>실제 사용 금액 합계(원) · 아래에서 더함</label><input type="number" id="mtSpent" min="0" step="1000" value="0" readonly style="background:#f1f5f9;font-weight:800"></div>
           <div class="field"><label>1인 월회비(원)</label><input type="number" id="mtFee" min="0" step="1000" value="40000"></div>
         </div>
+        <div class="row" style="margin-top:8px">
+          <div class="field" style="max-width:180px"><label>더할 금액(원)</label><input type="number" id="mtAddSpentAmount" min="0" step="1000" placeholder="예: 120000"></div>
+          <div class="field" style="flex:1"><label>내용/메모(선택)</label><input type="text" id="mtAddSpentMemo" placeholder="예: 식사, 2차 술값"></div>
+          <div style="display:flex;gap:6px;align-items:end;flex-wrap:wrap">
+            <button class="btn ghost sm" data-quick-add="10000">+1만</button>
+            <button class="btn ghost sm" data-quick-add="40000">+4만</button>
+            <button class="btn pri" id="mtAddSpentBtn">+ 합계에 더하기</button>
+          </div>
+        </div>
+        <div class="section-title" style="margin-top:10px">더한 사용 내역</div>
+        <div class="list" id="mtSpentItems"></div>
         <div style="margin-top:12px" class="summary-box" id="mtPreview">
           <div class="line"><span>참석 인원 / 정기회비 부과 대상</span><b id="pvCount">0명 / 전체 0명</b></div>
           <div class="line"><span>정기 월회비 (미참석자 포함, 전원)</span><b id="pvMonthly">0원</b></div>
@@ -443,6 +454,7 @@
         <div class="notice">초기화하면 모든 입금/모임/경조사/부과 기록이 삭제됩니다. 초기화 전 JSON 백업을 권장합니다.</div>
         <div style="margin-top:10px"><button class="btn danger" id="resetAll">전체 데이터 초기화</button></div>
         <div class="footer-note" id="storageInfo"></div>
+        <div class="footer-note" id="versionInfo"></div>
         <div class="divider"></div>
         <div class="section-title">모바일에서 사용</div>
         <div class="notice">
@@ -464,6 +476,7 @@
 <script>
 (function(){
   'use strict';
+  const APP_VERSION = '2.1.0';
   const STORAGE_KEY = 'moim_personal_dues_v1';
   const DEFAULT_MEMBERS = ['회원1','회원2','회원3','회원4','회원5','회원6','회원7','회원8','회원9'];
   const todayStr = () => new Date().toISOString().slice(0,10);
@@ -527,6 +540,7 @@
   let selectedMemberId = state.members[0]?.id || null;
   let editingPaymentId = null;
   let addSpentMeetingId = null;
+  let draftSpentItems = [];
 
   function save(){
     state.updatedAt = todayStr();
@@ -849,7 +863,12 @@
     document.getElementById('mtSelectAll').onclick=()=>{ box.querySelectorAll('.mt-att').forEach(c=>c.checked=true); updateMeetingPreview(); };
     document.getElementById('mtSelectNone').onclick=()=>{ box.querySelectorAll('.mt-att').forEach(c=>c.checked=false); updateMeetingPreview(); };
 
-    document.getElementById('mtSpent').oninput=updateMeetingPreview;
+    document.getElementById('mtAddSpentBtn').onclick=addDraftSpent;
+    document.getElementById('mtAddSpentAmount').onkeydown=(e)=>{ if(e.key==='Enter'){ e.preventDefault(); addDraftSpent(); } };
+    document.querySelectorAll('[data-quick-add]').forEach(b=>b.onclick=()=>{
+      document.getElementById('mtAddSpentAmount').value = num(b.dataset.quickAdd);
+      addDraftSpent();
+    });
     document.getElementById('mtFee').oninput=()=>{ document.getElementById('mtFee').dataset.touched='1'; updateMeetingPreview(); };
     document.getElementById('mtSave').onclick=saveMeeting;
     document.getElementById('mtReset').onclick=resetMeetingForm;
@@ -857,8 +876,47 @@
     document.getElementById('mtAddSave').onclick=saveAddSpent;
     document.getElementById('mtAddCancel').onclick=closeAddSpent;
     if(addSpentMeetingId) updateAddSpentPreview();
-    updateMeetingPreview();
+    updateDraftSpent();
     renderMeetingList();
+  }
+
+  function addDraftSpent(){
+    const amount = Math.max(0, Math.floor(num(document.getElementById('mtAddSpentAmount').value)));
+    if(amount<=0){ alert('더할 금액을 입력하세요.'); return; }
+    draftSpentItems.push({
+      id: uid('ds'),
+      amount,
+      memo: document.getElementById('mtAddSpentMemo').value.trim(),
+      date: todayStr(),
+      createdAt: Date.now()
+    });
+    document.getElementById('mtAddSpentAmount').value = '';
+    document.getElementById('mtAddSpentMemo').value = '';
+    updateDraftSpent();
+  }
+
+  function removeDraftSpent(id){
+    draftSpentItems = draftSpentItems.filter(x=>x.id!==id);
+    updateDraftSpent();
+  }
+
+  function updateDraftSpent(){
+    const total = sum(draftSpentItems, x=>num(x.amount));
+    document.getElementById('mtSpent').value = total;
+    document.getElementById('mtSpentItems').innerHTML = draftSpentItems.length ? draftSpentItems.map(x=>`
+      <div class="list-item">
+        <div>
+          <div class="name">${esc(x.memo||'사용 금액')}</div>
+          <div class="small muted">${esc(x.date||'')} 추가</div>
+        </div>
+        <div class="right" style="display:flex;gap:8px;align-items:center">
+          <b style="color:var(--pri)">+${won(x.amount)}</b>
+          <button class="btn sm danger" data-del-draft="${esc(x.id)}">삭제</button>
+        </div>
+      </div>
+    `).join('') : '<div class="small muted">아직 더한 금액이 없습니다. 위에서 금액을 입력하고 <b>+ 합계에 더하기</b>를 누르세요.</div>';
+    document.querySelectorAll('[data-del-draft]').forEach(btn=>btn.onclick=()=>removeDraftSpent(btn.dataset.delDraft));
+    updateMeetingPreview();
   }
 
   function getMeetingForm(){
@@ -949,7 +1007,9 @@
       spent: f.spent,
       overage: f.overage,
       perPerson: f.split.per,
-      spentLogs: [{ date: todayStr(), amount: f.spent, memo: '최초 정산', createdAt: Date.now() }],
+      spentLogs: draftSpentItems.length
+        ? draftSpentItems.map(x=>({ date: x.date||todayStr(), amount: x.amount, memo: x.memo||'', createdAt: x.createdAt||Date.now() }))
+        : [{ date: todayStr(), amount: f.spent, memo: '최초 정산', createdAt: Date.now() }],
       createdAt: Date.now()
     };
     state.meetings.push(meeting);
@@ -982,18 +1042,23 @@
   function resetMeetingForm(){
     document.getElementById('mtDate').value = todayStr();
     document.getElementById('mtTitle').value = '';
-    document.getElementById('mtSpent').value = '';
+    document.getElementById('mtAddSpentAmount').value = '';
+    document.getElementById('mtAddSpentMemo').value = '';
+    draftSpentItems = [];
     document.getElementById('mtFee').value = num(state.settings.monthlyFee) || 40000;
     document.getElementById('mtFee').dataset.touched = '';
     document.querySelectorAll('.mt-att').forEach(c=>c.checked=false);
-    updateMeetingPreview();
+    updateDraftSpent();
   }
 
+  function meetingSpentAdds(mt){
+    return (mt.spentLogs||[]).filter(l=>l.memo!=='최초 정산');
+  }
   function renderMeetingList(){
     const list = [...state.meetings].sort((a,b)=>(b.date||'').localeCompare(a.date||'') || (b.createdAt||0)-(a.createdAt||0));
     document.getElementById('mtList').innerHTML = list.length ? list.map(mt=>{
       const per = num(mt.perPerson) || splitRounded(mt.overage||0, mt.attendeeIds||[]).per;
-      const adds = (mt.spentLogs||[]).filter(l=>l.memo!=='최초 정산').length;
+      const adds = meetingSpentAdds(mt).length;
       return `<tr>
         <td>${esc(mt.date||'-')}</td>
         <td><div>${esc(mt.title||'')}</div><div class="small muted">${esc((mt.attendeeIds||[]).map(id=>memberName(id)).join(', '))}</div>${adds?`<div class="small" style="color:var(--pri)">사용액 추가 ${adds}회</div>`:''}</td>
@@ -1017,7 +1082,7 @@
     document.getElementById('mtAddInfo').innerHTML =
       '<b>'+esc(mt.title||'')+'</b> ('+esc(mt.date||'')+') · 참석 '+mt.attendeeIds.length+'명 · 예산 '+won(mt.budget||0)+
       '<br>현재 사용 '+won(mt.spent||0)+' / 초과 '+won(mt.overage||0)+' / 1인 부담 '+won(per)+
-      ((mt.spentLogs||[]).length>1 ? '<br><span class="small">추가 이력: '+esc((mt.spentLogs||[]).slice(1).map(l=>(l.date||'')+' +'+won(l.amount)+(l.memo?'('+l.memo+')':'')).join(', '))+'</span>' : '');
+      (meetingSpentAdds(mt).length ? '<br><span class="small">추가 이력: '+esc(meetingSpentAdds(mt).map(l=>(l.date||'')+' +'+won(l.amount)+(l.memo?'('+l.memo+')':'')).join(', '))+'</span>' : '');
     document.getElementById('mtAddAmount').value = '';
     document.getElementById('mtAddMemo').value = '';
     const ad = document.getElementById('mtAddDate'); if(!ad.value) ad.value = todayStr();
@@ -1433,6 +1498,9 @@
     // monthly batch charge UI (inject once)
     renderMonthlyBatch();
     updateStorageInfo();
+    const badge = document.getElementById('appVersionBadge'); if(badge) badge.textContent = 'v' + APP_VERSION;
+    const vInfo = document.getElementById('versionInfo');
+    if(vInfo) vInfo.textContent = '앱 버전 v' + APP_VERSION + ' · 데이터 형식 v' + (state.version||1) + ' · 마지막 저장 ' + (state.updatedAt||'-');
   }
 
   function renderMonthlyBatch(){

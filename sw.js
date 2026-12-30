@@ -1,4 +1,4 @@
-const CACHE = 'moim-personal-dues-v6';
+const CACHE = 'moim-personal-dues-v7';
 const ASSETS = [
   './',
   './index.html',

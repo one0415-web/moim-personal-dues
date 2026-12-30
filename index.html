@@ -494,7 +494,7 @@
 <script>
 (function(){
   'use strict';
-  const APP_VERSION = '2.4.0';
+  const APP_VERSION = '2.4.1';
   const STORAGE_KEY = 'moim_personal_dues_v1';
   const DEFAULT_MEMBERS = ['회원1','회원2','회원3','회원4','회원5','회원6','회원7','회원8','회원9'];
   const todayStr = () => new Date().toISOString().slice(0,10);
@@ -513,6 +513,11 @@
     return '<span class="pill neutral">'+esc(t)+'</span>';
   };
 
+  function storageAvailable(){
+    try{ const k='__moim_test__'; localStorage.setItem(k,'1'); localStorage.removeItem(k); return true; }
+    catch(e){ return false; }
+  }
+  const STORAGE_OK = storageAvailable();
   function load(){
     try{
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -567,10 +572,14 @@
   let addSpentMeetingId = null;
   let draftSpentItems = [];
 
-  function save(){
+  function persist(){
     recomputeAllocations();
     state.updatedAt = todayStr();
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    catch(e){ console.error('persist failed', e); alert('저장 공간이 부족하거나 저장에 실패했습니다. JSON 백업을 권장합니다.'); }
+  }
+  function save(){
+    persist();
     render();
   }
   function memberName(id){ return state.members.find(m=>m.id===id)?.name || '(삭제된 회원)'; }
@@ -1622,15 +1631,23 @@
       </div>
     `).join('') + '<div class="small muted" style="margin-top:6px">시작 잔액 칸: <b>양수 = 미납</b>(받을 돈), <b>음수 = 선납</b>(이미 낸 돈). 예: 20000 / -20000 · 체크 해제 시 월회비/모임 예산 계산에서 제외됩니다(준회원).</div>';
 
-    document.getElementById('saveSettings').onclick = ()=>{
+    const applySettings = (silent)=>{
       state.settings.monthlyFee = Math.max(0, Math.floor(num(document.getElementById('setMonthlyFee').value))) || 40000;
       state.settings.groupName = document.getElementById('setGroupName').value.trim() || '모임';
       state.settings.openingBalance = Math.max(0, Math.floor(num(document.getElementById('setOpeningBalance').value)));
       state.settings.roundUnit = Math.max(100, Math.floor(num(document.getElementById('setRoundUnit').value))) || 1000;
-      save();
-      alert('설정이 저장되었습니다.');
+      persist();
+      updateStorageInfo();
+      const vInfo = document.getElementById('versionInfo');
+      if(vInfo) vInfo.textContent = '앱 버전 v' + APP_VERSION + ' · 데이터 형식 v' + (state.version||1) + ' · 마지막 저장 ' + (state.updatedAt||'-');
+      if(!silent){ save(); alert('설정이 저장되었습니다.'); }
     };
-    document.getElementById('saveMembers').onclick = ()=>{
+    ['setMonthlyFee','setGroupName','setOpeningBalance','setRoundUnit'].forEach(id=>{
+      const el = document.getElementById(id);
+      if(el && !el.dataset.autosaveBound){ el.dataset.autosaveBound='1'; el.addEventListener('change', ()=>applySettings(true)); }
+    });
+    document.getElementById('saveSettings').onclick = ()=>applySettings(false);
+    const autoSaveMembers = (silent)=>{
       document.querySelectorAll('[data-member-name]').forEach(inp=>{
         const m = getMember(inp.dataset.memberName);
         if(m) m.name = inp.value.trim() || m.name;
@@ -1643,9 +1660,24 @@
         const m = getMember(inp.dataset.memberFull);
         if(m) m.full = inp.checked;
       });
-      save();
-      alert('회원명, 시작 잔액, 정회원 여부가 저장되었습니다.');
+      persist();
+      updateStorageInfo();
+      const vInfo = document.getElementById('versionInfo');
+      if(vInfo) vInfo.textContent = '앱 버전 v' + APP_VERSION + ' · 데이터 형식 v' + (state.version||1) + ' · 마지막 저장 ' + (state.updatedAt||'-');
+      if(!silent){
+        // 이름/배지 등 다른 화면 반영을 위해 전체 렌더
+        render();
+        alert('회원명, 시작 잔액, 정회원 여부가 저장되었습니다.');
+      }
     };
+    // 입력/변경 즉시 자동 저장 (새로고침해도 유지)
+    list.querySelectorAll('[data-member-name],[data-member-start]').forEach(inp=>{
+      inp.addEventListener('change', ()=> autoSaveMembers(true));
+    });
+    list.querySelectorAll('[data-member-full]').forEach(inp=>{
+      inp.addEventListener('change', ()=> autoSaveMembers(true));
+    });
+    document.getElementById('saveMembers').onclick = ()=> autoSaveMembers(false);
 
     document.getElementById('exportJson').onclick = exportJson;
     document.getElementById('importJson').onchange = importJson;
@@ -1845,6 +1877,9 @@
     const kb = (bytes/1024).toFixed(1);
     const el = document.getElementById('storageInfo');
     if(el) el.textContent = '저장 키: '+STORAGE_KEY+' · 사용량(대략): '+kb+' KB · 회원 '+state.members.length+'명 / 부과 '+state.charges.length+'건 / 입금 '+state.payments.length+'건 / 잔액기록 '+state.balances.length+'건';
+    if(!STORAGE_OK){
+      if(el) el.innerHTML += '<br><span style="color:#dc2626;font-weight:700">⚠ 이 브라우저/모드에서는 저장소(localStorage)를 사용할 수 없어 새로고침 시 데이터가 사라질 수 있습니다. 시크릿 모드가 아닌지, 또는 GitHub Pages 주소(https://one0415-web.github.io/moim-personal-dues/)에서 열었는지 확인하세요.</span>';
+    }
   }
 
   // ---------- init ----------

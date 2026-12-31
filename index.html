@@ -120,21 +120,11 @@
   <!-- DASHBOARD -->
   <section id="tab-dashboard">
     <div class="card">
-      <h2>통장 잔액 관리 <span class="small">기존 잔액 + 입금 − 지출 / 실측 잔액 기록</span></h2>
-      <div class="grid g3" style="margin-bottom:12px">
-        <div class="stat"><div class="k">현재 통장잔액</div><div class="v pric" id="bankCurrent">0원</div><div class="small muted" id="bankCurrentNote">기준 없음</div></div>
-        <div class="stat"><div class="k">계산상 잔액</div><div class="v" id="bankCalc">0원</div><div class="small muted" id="bankCalcNote">기존 잔액 + 입금 − 지출</div></div>
-        <div class="stat"><div class="k">실측 잔액과 차이</div><div class="v" id="bankDiff">0원</div><div class="small muted" id="bankDiffNote">최근 기록 기준</div></div>
+      <h2>현재 통장 잔액 <span class="small">설정/백업의 시작금액 기준</span></h2>
+      <div class="grid g2" style="margin-bottom:0">
+        <div class="stat"><div class="k">현재 통장 잔액</div><div class="v pric" id="bankCurrent">0원</div><div class="small muted" id="bankCurrentNote">설정/백업에서 시작금액을 입력하세요</div></div>
+        <div class="stat"><div class="k">시작금액(설정)</div><div class="v" id="bankOpening">0원</div><div class="small muted">설정/백업 &gt; 기존(앱 시작 전) 통장잔액</div></div>
       </div>
-      <div class="row">
-        <div class="field" style="max-width:190px"><label>기준 날짜</label><input type="date" id="bankDate"></div>
-        <div class="field" style="max-width:210px"><label>실측 통장잔액(원)</label><input type="number" id="bankAmount" min="0" step="1000" placeholder="예: 320000"></div>
-        <div class="field" style="flex:2"><label>메모</label><input type="text" id="bankMemo" placeholder="예: 12월 말 통장 확인"></div>
-        <div style="display:flex;align-items:end"><button class="btn pri" id="bankSave">잔액 기록</button></div>
-      </div>
-      <div class="divider"></div>
-      <div class="section-title">통장잔액 기록 이력</div>
-      <div class="list" id="bankHistory"></div>
     </div>
 
     <div class="card" style="margin-top:14px">
@@ -413,7 +403,7 @@
           <div class="field"><label>모임명</label><input type="text" id="setGroupName" placeholder="예: ○○모임"></div>
         </div>
         <div class="row" style="margin-top:8px">
-          <div class="field"><label>기존(앱 시작 전) 통장잔액(원)</label><input type="number" id="setOpeningBalance" min="0" step="1000" placeholder="0"></div>
+          <div class="field"><label>통장 시작금액(현재 통장잔액 기준, 원)</label><input type="number" id="setOpeningBalance" min="0" step="1000" placeholder="0"></div>
           <div class="field"><label>N/1 반올림 단위(원)</label><input type="number" id="setRoundUnit" min="100" step="100" value="1000"></div>
         </div>
         <div class="small muted" style="margin-top:6px">* 정기 월회비는 정회원에게만 부과 · 초과분/경조사 1/N은 천원 단위로 반올림합니다.</div>
@@ -468,8 +458,9 @@
 <script>
 (function(){
   'use strict';
-  const APP_VERSION = '2.5.0';
+  const APP_VERSION = '2.5.1';
   const STORAGE_KEY = 'moim_personal_dues_v1';
+  const STORAGE_KEY_BAK = 'moim_personal_dues_v1_bak';
   const DEFAULT_MEMBERS = ['회원1','회원2','회원3','회원4','회원5','회원6','회원7','회원8','회원9'];
   const todayStr = () => new Date().toISOString().slice(0,10);
   const monthStr = (d) => (d||todayStr()).slice(0,7);
@@ -493,11 +484,20 @@
   }
   const STORAGE_OK = storageAvailable();
   function load(){
+    const tryParse = (raw)=>{
+      if(!raw) return null;
+      try { return migrate(JSON.parse(raw)); } catch(e){ return null; }
+    };
     try{
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if(!raw) return fresh();
-      const d = JSON.parse(raw);
-      return migrate(d);
+      const primary = tryParse(localStorage.getItem(STORAGE_KEY));
+      if(primary) return primary;
+      const backup = tryParse(localStorage.getItem(STORAGE_KEY_BAK));
+      if(backup){
+        // 기본 키가 비었거나 깨졌으면 백업에서 복구
+        try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(backup)); }catch(e){}
+        return backup;
+      }
+      return fresh();
     }catch(e){
       console.warn('load failed', e);
       return fresh();
@@ -549,8 +549,15 @@
   function persist(){
     recomputeAllocations();
     state.updatedAt = todayStr();
-    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-    catch(e){ console.error('persist failed', e); alert('저장 공간이 부족하거나 저장에 실패했습니다. JSON 백업을 권장합니다.'); }
+    const json = JSON.stringify(state);
+    try{
+      localStorage.setItem(STORAGE_KEY, json);
+      localStorage.setItem(STORAGE_KEY_BAK, json);
+    }
+    catch(e){
+      console.error('persist failed', e);
+      alert('저장 공간이 부족하거나 저장에 실패했습니다. JSON 백업을 권장합니다.');
+    }
   }
   function save(){
     persist();
@@ -845,33 +852,13 @@
   }
 
   function renderBank(){
-    const b = calcBank();
-    document.getElementById('bankCurrent').textContent = won(b.current);
-    document.getElementById('bankCurrentNote').textContent = b.last ? ('최근 실측: '+esc(b.last.date||'-')) : '실측 기록 없음 → 계산상 잔액 표시';
-    document.getElementById('bankCalc').textContent = won(b.calc);
-    document.getElementById('bankCalcNote').textContent = '기존 '+won(b.opening)+' - 시작잔액 '+won(startSum())+' + 입금 '+won(b.paid)+' - 지출 '+won(b.spent);
-    const diffEl = document.getElementById('bankDiff');
-    diffEl.textContent = b.last ? (b.diff>0?'+':'')+won(b.diff) : '-';
-    diffEl.className = 'v ' + (!b.last ? '' : b.diff===0 ? 'okc' : 'badc');
-    document.getElementById('bankDiffNote').textContent = b.last ? '실측 − 계산상 (기존 잔액/누락 확인용)' : '실측 잔액을 입력하면 비교됩니다';
-
-    const bd = document.getElementById('bankDate'); if(!bd.value) bd.value = todayStr();
-    const list = [...state.balances].sort((a,b)=>(b.date||'').localeCompare(a.date||'') || (b.createdAt||0)-(a.createdAt||0));
-    document.getElementById('bankHistory').innerHTML = list.length ? list.slice(0,10).map(x=>`
-      <div class="list-item">
-        <div>
-          <div class="name">${esc(x.date||'-')} <span class="muted" style="font-weight:600">${esc(x.memo||'통장 잔액 확인')}</span></div>
-          <div class="small">계산상 잔액 대비 ${(num(x.amount)-b.calc)>0?'+':''}${won(num(x.amount)-b.calc)}</div>
-        </div>
-        <div class="right" style="display:flex;gap:8px;align-items:center">
-          <b style="color:var(--pri)">${won(x.amount)}</b>
-          <button class="btn sm danger" data-del-bank="${esc(x.id)}">삭제</button>
-        </div>
-      </div>
-    `).join('') : '<div class="notice">아직 입력한 통장잔액이 없습니다. 위에서 현재 잔액을 기록해 두면 입금/지출과 대조할 수 있습니다.</div>';
-    document.querySelectorAll('[data-del-bank]').forEach(btn=>btn.onclick=()=>deleteBank(btn.dataset.delBank));
-
-    document.getElementById('bankSave').onclick = saveBank;
+    const opening = num(state.settings.openingBalance) || 0;
+    const curEl = document.getElementById('bankCurrent');
+    if(curEl) curEl.textContent = won(opening);
+    const noteEl = document.getElementById('bankCurrentNote');
+    if(noteEl) noteEl.textContent = opening>0 ? '설정/백업 시작금액 기준' : '설정/백업에서 시작금액을 입력하세요';
+    const openEl = document.getElementById('bankOpening');
+    if(openEl) openEl.textContent = won(opening);
   }
 
   function saveBank(){
@@ -1872,8 +1859,15 @@
     // default month inputs
     const md = document.getElementById('mdPayDate'); if(md) md.value = todayStr();
     const mm = document.getElementById('mdPayMonth'); if(mm) mm.value = monthStr(todayStr());
+    // 기존 데이터가 있으면 백업 키도 동기화
+    try{ persist(); }catch(e){}
     render();
   }
+
+  // 앱을 나갔다 들어와도 내용이 유지되도록 주기적/이탈 시 저장
+  window.addEventListener('beforeunload', ()=>{ try{ persist(); }catch(e){} });
+  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden'){ try{ persist(); }catch(e){} } });
+  window.addEventListener('pagehide', ()=>{ try{ persist(); }catch(e){} });
 
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

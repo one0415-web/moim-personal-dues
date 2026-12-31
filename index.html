@@ -119,9 +119,7 @@
 
   <!-- DASHBOARD -->
   <section id="tab-dashboard">
-    <div class="grid g3" id="statCards"></div>
-
-    <div class="card" style="margin-top:14px">
+    <div class="card">
       <h2>통장 잔액 관리 <span class="small">기존 잔액 + 입금 − 지출 / 실측 잔액 기록</span></h2>
       <div class="grid g3" style="margin-bottom:12px">
         <div class="stat"><div class="k">현재 통장잔액</div><div class="v pric" id="bankCurrent">0원</div><div class="small muted" id="bankCurrentNote">기준 없음</div></div>
@@ -140,105 +138,81 @@
     </div>
 
     <div class="card" style="margin-top:14px">
-      <h2>회원별 입금 내역 (최근 1년) <span class="small">최근 12개월 요약</span></h2>
-      <div class="sub">회원별 입금 건수와 총액 (마지막 12개월, 입금이 있는 월만 표시)</div>
+      <h2>회원별 잔액 현황 <span class="small" id="dashMonthLabel"></span></h2>
+      <div class="sub">총 잔액 = 시작 잔액 + 부과액 − 납부액 (양수면 미납, 음수면 선납)</div>
       <div class="scroll">
         <table>
           <thead>
-            <tr><th>회원</th><th>월</th><th class="num">건수</th><th class="num">총 입금</th></tr>
+            <tr>
+              <th>이름</th>
+              <th class="num">시작 잔액</th>
+              <th class="num">정기회비</th>
+              <th class="num">초과분</th>
+              <th class="num">경조사</th>
+              <th class="num">총 잔액</th>
+              <th>상태</th>
+            </tr>
           </thead>
-          <tbody id="memberYearPayList"></tbody>
+          <tbody id="dashMemberTable"></tbody>
         </table>
-      </div>
-    </div>
-
-    <div class="grid g2" style="margin-top:14px">
-      <div class="card">
-        <h2>회원별 잔액 현황 <span class="small" id="dashMonthLabel"></span></h2>
-        <div class="sub">총 잔액 = 시작 잔액 + 부과액 − 납부액 (양수면 미납, 음수면 선납)</div>
-        <div class="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>이름</th>
-                <th class="num">시작 잔액</th>
-                <th class="num">정기회비</th>
-                <th class="num">초과분</th>
-                <th class="num">경조사</th>
-                <th class="num">총 잔액</th>
-                <th>상태</th>
-              </tr>
-            </thead>
-            <tbody id="dashMemberTable"></tbody>
-          </table>
-        </div>
-      </div>
-      <div class="card">
-        <h2>미납 / 선납 항목 <span class="pill bad" id="unpaidCount">0건</span></h2>
-        <div class="sub">항목별 남은 금액(시작 잔액 포함) · 입금은 자동으로 오래된 미납부터 차감됩니다</div>
-        <div class="list" id="unpaidList"></div>
-        <div class="divider"></div>
-        <div class="section-title">최근 입금</div>
-        <div class="list" id="recentPayments"></div>
       </div>
     </div>
   </section>
 
   <!-- MEMBERS -->
   <section id="tab-members" class="hidden">
-    <div class="grid g2">
-      <div class="card">
-        <h2>회원 목록 <span class="small">클릭해서 상세 보기</span></h2>
-        <div class="member-grid" id="memberGrid"></div>
-      </div>
-      <div class="card">
-        <h2 id="memberDetailTitle">회원 상세</h2>
-        <div id="memberDetailEmpty" class="notice">왼쪽에서 회원을 선택하면 개인별 원장(부과/납부/잔액/입금 내역)을 볼 수 있습니다.</div>
-        <div id="memberDetail" class="hidden">
-          <div class="grid g3" style="margin-bottom:12px">
-            <div class="stat"><div class="k">총 부과액</div><div class="v pric" id="mdCharged">0원</div></div>
-            <div class="stat"><div class="k">총 납부액</div><div class="v okc" id="mdPaid">0원</div></div>
-            <div class="stat"><div class="k">총 잔액</div><div class="v badc" id="mdBalance">0원</div></div>
+    <div class="card">
+      <h2>회원 목록 <span class="small">클릭하면 바로 아래 타임라인 표시</span></h2>
+      <div class="member-grid" id="memberGrid"></div>
+    </div>
+
+    <div class="card" id="memberDetailCard" style="margin-top:14px">
+      <h2 id="memberDetailTitle">회원 상세</h2>
+      <div id="memberDetailEmpty" class="notice">위에서 회원을 선택하면 개인별 원장(부과/납부/잔액/타임라인)이 바로 아래에 표시됩니다.</div>
+      <div id="memberDetail" class="hidden">
+        <div class="grid g3" style="margin-bottom:12px">
+          <div class="stat"><div class="k">총 부과액</div><div class="v pric" id="mdCharged">0원</div></div>
+          <div class="stat"><div class="k">총 납부액</div><div class="v okc" id="mdPaid">0원</div></div>
+          <div class="stat"><div class="k">총 잔액</div><div class="v badc" id="mdBalance">0원</div></div>
+        </div>
+        <div class="summary-box" id="mdBreakdown"></div>
+        <div class="divider"></div>
+        <div class="section-title">부과/납부 타임라인</div>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>날짜/귀속</th><th>구분</th><th>내용</th><th class="num">부과</th><th class="num">납부</th><th class="num">잔액</th></tr></thead>
+            <tbody id="mdLedger"></tbody>
+          </table>
+        </div>
+        <div class="divider"></div>
+        <div class="section-title">빠른 입금 등록</div>
+        <div class="row">
+          <div class="field"><label>날짜</label><input type="date" id="mdPayDate"></div>
+          <div class="field"><label>금액(원)</label><input type="number" id="mdPayAmount" min="0" step="1000" placeholder="40000"></div>
+          <div class="field"><label>구분</label>
+            <select id="mdPayType">
+              <option value="auto" selected>자동 배분 (미납순 자동 차감)</option>
+              <option value="monthly">정기 월회비</option>
+              <option value="extra">모임 초과분</option>
+              <option value="event">경조사/추가회비</option>
+            </select>
           </div>
-          <div class="summary-box" id="mdBreakdown"></div>
-          <div class="divider"></div>
-          <div class="section-title">빠른 입금 등록</div>
-          <div class="row">
-            <div class="field"><label>날짜</label><input type="date" id="mdPayDate"></div>
-            <div class="field"><label>금액(원)</label><input type="number" id="mdPayAmount" min="0" step="1000" placeholder="40000"></div>
-            <div class="field"><label>구분</label>
-              <select id="mdPayType">
-                <option value="auto" selected>자동 배분 (미납순 자동 차감)</option>
-                <option value="monthly">정기 월회비</option>
-                <option value="extra">모임 초과분</option>
-                <option value="event">경조사/추가회비</option>
-              </select>
-            </div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <div class="field"><label>귀속 월/메모용(선택)</label><input type="month" id="mdPayMonth"></div>
+          <div class="field"><label>메모</label><input type="text" id="mdPayMemo" placeholder="예: 5월분, 3/15 모임 초과분"></div>
+          <div style="display:flex;gap:8px;align-items:end">
+            <button class="btn ghost sm" id="mdFill40">+4만원</button>
+            <button class="btn pri" id="mdAddPay">입금 등록</button>
           </div>
-          <div class="row" style="margin-top:8px">
-            <div class="field"><label>귀속 월/메모용(선택)</label><input type="month" id="mdPayMonth"></div>
-            <div class="field"><label>메모</label><input type="text" id="mdPayMemo" placeholder="예: 5월분, 3/15 모임 초과분"></div>
-            <div style="display:flex;gap:8px;align-items:end">
-              <button class="btn ghost sm" id="mdFill40">+4만원</button>
-              <button class="btn pri" id="mdAddPay">입금 등록</button>
-            </div>
-          </div>
-          <div class="divider"></div>
-          <div class="section-title">부과/납부 타임라인</div>
-          <div class="scroll">
-            <table>
-              <thead><tr><th>날짜/귀속</th><th>구분</th><th>내용</th><th class="num">부과</th><th class="num">납부</th><th class="num">잔액</th></tr></thead>
-              <tbody id="mdLedger"></tbody>
-            </table>
-          </div>
-          <div class="divider"></div>
-          <div class="section-title">입금 기록 (수정/삭제)</div>
-          <div class="scroll">
-            <table>
-              <thead><tr><th>입금일</th><th>구분</th><th>귀속월</th><th class="num">금액</th><th>메모</th><th>관리</th></tr></thead>
-              <tbody id="mdPaymentList"></tbody>
-            </table>
-          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="section-title">입금 기록 (수정/삭제)</div>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>입금일</th><th>구분</th><th>귀속월</th><th class="num">금액</th><th>메모</th><th>관리</th></tr></thead>
+            <tbody id="mdPaymentList"></tbody>
+          </table>
         </div>
       </div>
     </div>
@@ -494,7 +468,7 @@
 <script>
 (function(){
   'use strict';
-  const APP_VERSION = '2.4.1';
+  const APP_VERSION = '2.5.0';
   const STORAGE_KEY = 'moim_personal_dues_v1';
   const DEFAULT_MEMBERS = ['회원1','회원2','회원3','회원4','회원5','회원6','회원7','회원8','회원9'];
   const todayStr = () => new Date().toISOString().slice(0,10);
@@ -800,7 +774,8 @@
       return {m,t};
     });
 
-    document.getElementById('statCards').innerHTML = [
+    const statCards = document.getElementById('statCards');
+    if(statCards) statCards.innerHTML = [
       {k:'총 부과액 (전체)', v:won(totalCharged), c:'pric', s:'정기+초과분+경조사'},
       {k:'총 납부액 (전체)', v:won(totalPaid), c:'okc', s:'실제 입금 합계'},
       {k:'총 잔액 (미납-선납)', v:(totalBal>0?won(totalBal): totalBal<0?('선납 '+won(Math.abs(totalBal))):'0원'), c:(totalBal>0?'badc':'okc'), s:'시작 잔액 합계 '+won(startSum())+' 포함 · 미납 '+unpaidCount+'명 / 전체 '+members.length+'명'}
@@ -842,8 +817,10 @@
       });
     });
     const onlyUnpaid = unpaidItems.filter(x=>x.bal!==0).sort((a,b)=>b.bal-a.bal);
-    document.getElementById('unpaidCount').textContent = '잔액 '+onlyUnpaid.length+'건';
-    document.getElementById('unpaidList').innerHTML = unpaidItems.length ? unpaidItems.slice(0,24).map(x=>`
+    const unpaidCountEl = document.getElementById('unpaidCount');
+    if(unpaidCountEl) unpaidCountEl.textContent = '잔액 '+onlyUnpaid.length+'건';
+    const unpaidListEl = document.getElementById('unpaidList');
+    if(unpaidListEl) unpaidListEl.innerHTML = unpaidItems.length ? unpaidItems.slice(0,24).map(x=>`
       <div class="list-item">
         <div>
           <div class="name">${esc(x.name)} <span class="muted" style="font-weight:600">· ${esc(x.label)}</span></div>
@@ -854,7 +831,8 @@
     `).join('') : '<div class="notice">남은 잔액 항목이 없습니다.</div>';
 
     const recent = [...state.payments].sort((a,b)=>(b.date||'').localeCompare(a.date||'') || (b.createdAt||0)-(a.createdAt||0)).slice(0,8);
-    document.getElementById('recentPayments').innerHTML = recent.length ? recent.map(p=>`
+    const recentEl = document.getElementById('recentPayments');
+    if(recentEl) recentEl.innerHTML = recent.length ? recent.map(p=>`
       <div class="list-item">
         <div>
           <div class="name">${esc(memberName(p.memberId))} <span class="muted" style="font-weight:600">· ${esc(typeLabel(p.type))}</span></div>
@@ -934,7 +912,13 @@
       </div>`;
     }).join('');
     grid.querySelectorAll('.member-card').forEach(el=>{
-      el.onclick = () => { selectedMemberId = el.dataset.mid; renderMembers(); renderMemberDetail(); };
+      el.onclick = () => {
+        selectedMemberId = el.dataset.mid;
+        renderMembers();
+        renderMemberDetail();
+        const detail = document.getElementById('memberDetailCard');
+        if(detail) detail.scrollIntoView({behavior:'smooth', block:'start'});
+      };
     });
   }
 

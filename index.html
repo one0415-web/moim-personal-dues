@@ -170,20 +170,23 @@
       <h2 id="memberDetailTitle">회원 상세</h2>
       <div id="memberDetailEmpty" class="notice">위에서 회원을 선택하면 개인별 원장(부과/납부/잔액/타임라인)이 바로 아래에 표시됩니다.</div>
       <div id="memberDetail" class="hidden">
+        <div id="mdTimelineSection">
+          <div class="section-title">부과/납부 타임라인</div>
+          <div class="scroll">
+            <table>
+              <thead><tr><th>날짜/귀속</th><th>구분</th><th>내용</th><th class="num">부과</th><th class="num">납부</th><th class="num">잔액</th></tr></thead>
+              <tbody id="mdLedger"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="divider"></div>
         <div class="grid g3" style="margin-bottom:12px">
           <div class="stat"><div class="k">총 부과액</div><div class="v pric" id="mdCharged">0원</div></div>
           <div class="stat"><div class="k">총 납부액</div><div class="v okc" id="mdPaid">0원</div></div>
           <div class="stat"><div class="k">총 잔액</div><div class="v badc" id="mdBalance">0원</div></div>
         </div>
+        <div class="section-title">잔액 요약</div>
         <div class="summary-box" id="mdBreakdown"></div>
-        <div class="divider"></div>
-        <div class="section-title">부과/납부 타임라인</div>
-        <div class="scroll">
-          <table>
-            <thead><tr><th>날짜/귀속</th><th>구분</th><th>내용</th><th class="num">부과</th><th class="num">납부</th><th class="num">잔액</th></tr></thead>
-            <tbody id="mdLedger"></tbody>
-          </table>
-        </div>
         <div class="divider"></div>
         <div class="section-title">빠른 입금 등록</div>
         <div class="row">
@@ -470,7 +473,7 @@
 <script>
 (function(){
   'use strict';
-  const APP_VERSION = '2.6.3';
+  const APP_VERSION = '2.6.4';
   const STORAGE_KEY = 'moim_personal_dues_v1';
   const STORAGE_KEY_BAK = 'moim_personal_dues_v1_bak';
   const DEFAULT_MEMBERS = ['회원1','회원2','회원3','회원4','회원5','회원6','회원7','회원8','회원9'];
@@ -997,8 +1000,8 @@
         selectedMemberId = el.dataset.mid;
         renderMembers();
         renderMemberDetail();
-        const detail = document.getElementById('memberDetailCard');
-        if(detail) detail.scrollIntoView({behavior:'smooth', block:'start'});
+        const tl = document.getElementById('mdTimelineSection');
+        if(tl) tl.scrollIntoView({behavior:'smooth', block:'start'});
       };
     });
   }

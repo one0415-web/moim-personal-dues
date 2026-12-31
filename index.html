@@ -121,11 +121,20 @@
   <section id="tab-dashboard">
     <div class="card">
       <h2>현재 통장 잔액 <span class="small">시작금액(설정) + 입금/수입 − 지출</span></h2>
-      <div class="stat" style="max-width:420px">
+      <div class="stat" style="max-width:520px">
         <div class="k">현재 통장 잔액</div>
         <div class="v pric" id="bankCurrent">0원</div>
         <div class="small muted" id="bankCurrentNote">설정/백업에서 시작금액을 입력하세요</div>
       </div>
+      <div class="divider"></div>
+      <div class="section-title">수입(이자/기타) 빠른 추가</div>
+      <div class="row">
+        <div class="field" style="max-width:180px"><label>날짜</label><input type="date" id="bankIncomeDate"></div>
+        <div class="field" style="max-width:200px"><label>금액(원)</label><input type="number" id="bankIncomeAmount" min="0" step="100" placeholder="예: 1250"></div>
+        <div class="field"><label>메모</label><input type="text" id="bankIncomeMemo" placeholder="예: 은행 이자"></div>
+        <div style="display:flex;align-items:end"><button class="btn pri" id="bankIncomeAdd">수입 등록</button></div>
+      </div>
+      <div class="small muted" style="margin-top:6px">* 은행 이자/기타 수입은 통장잔액에만 반영됩니다(회원 회비 아님). 내역은 입금내역 탭에서 확인/삭제 가능.</div>
     </div>
 
     <div class="card" style="margin-top:14px">
@@ -461,7 +470,7 @@
 <script>
 (function(){
   'use strict';
-  const APP_VERSION = '2.6.0';
+  const APP_VERSION = '2.6.1';
   const STORAGE_KEY = 'moim_personal_dues_v1';
   const STORAGE_KEY_BAK = 'moim_personal_dues_v1_bak';
   const DEFAULT_MEMBERS = ['회원1','회원2','회원3','회원4','회원5','회원6','회원7','회원8','회원9'];
@@ -889,6 +898,20 @@
     if(curEl) curEl.textContent = won(current);
     const noteEl = document.getElementById('bankCurrentNote');
     if(noteEl) noteEl.textContent = '시작금액 ' + won(opening) + ' + 입금/수입 ' + won(income) + ' − 지출 ' + won(spent);
+
+    const d = document.getElementById('bankIncomeDate'); if(d && !d.value) d.value = todayStr();
+    const btn = document.getElementById('bankIncomeAdd');
+    if(btn && !btn.dataset.bound){
+      btn.dataset.bound = '1';
+      btn.onclick = ()=>{
+        const amount = Math.max(0, Math.floor(num(document.getElementById('bankIncomeAmount').value)));
+        if(amount<=0){ alert('수입 금액을 입력하세요.'); return; }
+        state.payments.push(makePayment('__income__', document.getElementById('bankIncomeDate').value || todayStr(), amount, 'income', '', document.getElementById('bankIncomeMemo').value.trim() || '은행 이자'));
+        document.getElementById('bankIncomeAmount').value = '';
+        document.getElementById('bankIncomeMemo').value = '';
+        save();
+      };
+    }
   }
 
   function saveBank(){

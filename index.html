@@ -120,10 +120,11 @@
   <!-- DASHBOARD -->
   <section id="tab-dashboard">
     <div class="card">
-      <h2>현재 통장 잔액 <span class="small">설정/백업의 시작금액 기준</span></h2>
-      <div class="grid g2" style="margin-bottom:0">
-        <div class="stat"><div class="k">현재 통장 잔액</div><div class="v pric" id="bankCurrent">0원</div><div class="small muted" id="bankCurrentNote">설정/백업에서 시작금액을 입력하세요</div></div>
-        <div class="stat"><div class="k">시작금액(설정)</div><div class="v" id="bankOpening">0원</div><div class="small muted">설정/백업 &gt; 기존(앱 시작 전) 통장잔액</div></div>
+      <h2>현재 통장 잔액 <span class="small">시작금액(설정) + 입금/수입 − 지출</span></h2>
+      <div class="stat" style="max-width:420px">
+        <div class="k">현재 통장 잔액</div>
+        <div class="v pric" id="bankCurrent">0원</div>
+        <div class="small muted" id="bankCurrentNote">설정/백업에서 시작금액을 입력하세요</div>
       </div>
     </div>
 
@@ -355,6 +356,7 @@
             <option value="monthly">정기 월회비</option>
             <option value="extra">모임 초과분</option>
             <option value="event">경조사/추가회비</option>
+            <option value="income">수입(이자/기타) - 통장만 반영</option>
           </select>
         </div>
         <div class="field"><label>귀속 월(선택)</label><input type="month" id="payMonth"></div>
@@ -379,6 +381,7 @@
             <option value="monthly">정기 월회비</option>
             <option value="extra">모임 초과분</option>
             <option value="event">경조사/추가회비</option>
+            <option value="income">수입(이자/기타)</option>
           </select>
         </div>
         <div class="field" style="max-width:200px"><label>월 필터</label><input type="month" id="payFilterMonth"></div>
@@ -451,14 +454,14 @@
   </section>
 
   <div class="footer-note">
-    ※ 계산 규칙: 정기 월회비는 <b>정회원(full=true)에게만</b> 매월 부과(준회원 full=false는 제외). 사용 가능 금액 = 참석 인원(정회원) × 월회비. 초과분 = 실제 사용액 - 사용 가능 금액(0 미만이면 0). 초과분 및 경조사 1/N 금액은 <b>천원 단위로 반올림</b>해 참석자/대상자에게 동일 부과. <b>총 잔액 = 시작 잔액(미납 + / 선납 −) + 부과액 − 납부액.</b> 입금 기본값은 <b>자동 배분</b>으로 초과분을 따로 선택하지 않아도 오래된 미납부터 차감됩니다. 계산상 통장잔액 = 기존 잔액 − 시작 잔액 합계 + 총 입금 − (모임 사용액 + 경조사 총액).
+    ※ 계산 규칙: 정기 월회비는 <b>정회원(full=true)에게만</b> 매월 부과(준회원 full=false는 제외). 사용 가능 금액 = 참석 인원(정회원) × 월회비. 초과분 = 실제 사용액 - 사용 가능 금액(0 미만이면 0). 초과분 및 경조사 1/N 금액은 <b>천원 단위로 반올림</b>해 참석자/대상자에게 동일 부과. <b>총 잔액 = 시작 잔액(미납 + / 선납 −) + 부과액 − 납부액.</b> 입금 기본값은 <b>자동 배분</b>으로 초과분을 따로 선택하지 않아도 오래된 미납부터 차감됩니다. 현재 통장잔액 = 설정 시작금액 + 입금/수입(이자 등) − 지출(모임 사용액 + 경조사 총액).
   </div>
 </div>
 
 <script>
 (function(){
   'use strict';
-  const APP_VERSION = '2.5.1';
+  const APP_VERSION = '2.6.0';
   const STORAGE_KEY = 'moim_personal_dues_v1';
   const STORAGE_KEY_BAK = 'moim_personal_dues_v1_bak';
   const DEFAULT_MEMBERS = ['회원1','회원2','회원3','회원4','회원5','회원6','회원7','회원8','회원9'];
@@ -468,13 +471,14 @@
   const won = (n) => Number(n||0).toLocaleString('ko-KR') + '원';
   const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
   const esc = (s) => String(s??'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
-  const typeLabel = (t) => ({auto:'자동 배분', monthly:'정기 월회비', extra:'모임 초과분', event:'경조사/추가회비', start:'시작 잔액'}[t] || t);
+  const typeLabel = (t) => ({auto:'자동 배분', monthly:'정기 월회비', extra:'모임 초과분', event:'경조사/추가회비', start:'시작 잔액', income:'수입(이자/기타)'}[t] || t);
   const typePill = (t) => {
     if(t==='auto') return '<span class="pill info">자동배분</span>';
     if(t==='monthly') return '<span class="pill info">정기</span>';
     if(t==='extra') return '<span class="pill warn">초과분</span>';
     if(t==='event') return '<span class="pill neutral">경조사</span>';
     if(t==='start') return '<span class="pill neutral">시작잔액</span>';
+    if(t==='income') return '<span class="pill ok">수입</span>';
     return '<span class="pill neutral">'+esc(t)+'</span>';
   };
 
@@ -546,6 +550,29 @@
   let addSpentMeetingId = null;
   let draftSpentItems = [];
 
+  const DRAFT_KEY = STORAGE_KEY + '_draft_meeting';
+  function saveDraft(){
+    try{
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+        mtDate: document.getElementById('mtDate')?.value||'',
+        mtTitle: document.getElementById('mtTitle')?.value||'',
+        mtFee: document.getElementById('mtFee')?.value||'',
+        mtSpentItems: draftSpentItems
+      }));
+    }catch(e){}
+  }
+  function loadDraft(){
+    try{
+      const raw = localStorage.getItem(DRAFT_KEY); if(!raw) return;
+      const d = JSON.parse(raw);
+      if(Array.isArray(d.mtSpentItems) && d.mtSpentItems.length) draftSpentItems = d.mtSpentItems;
+      if(d.mtDate) { const el=document.getElementById('mtDate'); if(el) el.value=d.mtDate; }
+      if(d.mtTitle){ const el=document.getElementById('mtTitle'); if(el) el.value=d.mtTitle; }
+      if(d.mtFee){ const el=document.getElementById('mtFee'); if(el){ el.value=d.mtFee; el.dataset.touched='1'; } }
+    }catch(e){}
+  }
+  function clearDraft(){ try{ localStorage.removeItem(DRAFT_KEY); }catch(e){} draftSpentItems = []; }
+
   function persist(){
     recomputeAllocations();
     state.updatedAt = todayStr();
@@ -563,7 +590,10 @@
     persist();
     render();
   }
-  function memberName(id){ return state.members.find(m=>m.id===id)?.name || '(삭제된 회원)'; }
+  function memberName(id){
+    if(id==='__income__') return '수입(이자/기타)';
+    return state.members.find(m=>m.id===id)?.name || '(삭제된 회원)';
+  }
   function getMember(id){ return state.members.find(m=>m.id===id); }
   function activeMembers(){ return state.members.filter(m=>m.active!==false); }
   // 정회원: 정기 월회비/모임 예산 계산 대상. 준회원(full=false)은 월회비·모임 초과분에서 제외.
@@ -591,13 +621,12 @@
   function startSum(){ return sum(activeMembers(), m=>startBalance(m.id)); }
   function calcBank(){
     const opening = num(state.settings.openingBalance) || 0;
-    const startSum = sum(activeMembers(), m=>startBalance(m.id));
-    const paid = sum(state.payments, p=>num(p.amount));
-    const spent = calcSpentTotal();
-    const calc = opening - startSum + paid - spent;
+    const paid = sum(state.payments, p=>num(p.amount)); // 회원입금 + 수입(이자/기타)
+    const spent = calcSpentTotal(); // 모임 사용액 + 경조사 총액
+    const calc = opening + paid - spent;
     const sorted = [...state.balances].sort((a,b)=>(a.date||'').localeCompare(b.date||'') || (a.createdAt||0)-(b.createdAt||0));
     const last = sorted.length ? sorted[sorted.length-1] : null;
-    return { opening, paid, spent, calc, last, current: last ? num(last.amount) : calc, diff: last ? (num(last.amount) - calc) : 0 };
+    return { opening, paid, spent, calc, last, current: calc, diff: 0 };
   }
 
   // ---------- calculations ----------
@@ -853,12 +882,13 @@
 
   function renderBank(){
     const opening = num(state.settings.openingBalance) || 0;
+    const income = sum(state.payments, p=>num(p.amount)); // 회원입금 + 수입(이자/기타)
+    const spent = calcSpentTotal(); // 모임 사용액 + 경조사 총액
+    const current = opening + income - spent;
     const curEl = document.getElementById('bankCurrent');
-    if(curEl) curEl.textContent = won(opening);
+    if(curEl) curEl.textContent = won(current);
     const noteEl = document.getElementById('bankCurrentNote');
-    if(noteEl) noteEl.textContent = opening>0 ? '설정/백업 시작금액 기준' : '설정/백업에서 시작금액을 입력하세요';
-    const openEl = document.getElementById('bankOpening');
-    if(openEl) openEl.textContent = won(opening);
+    if(noteEl) noteEl.textContent = '시작금액 ' + won(opening) + ' + 입금/수입 ' + won(income) + ' − 지출 ' + won(spent);
   }
 
   function saveBank(){
@@ -1024,8 +1054,11 @@
     document.getElementById('mtAddSave').onclick=saveAddSpent;
     document.getElementById('mtAddCancel').onclick=closeAddSpent;
     if(addSpentMeetingId) updateAddSpentPreview();
+    loadDraft();
     updateDraftSpent();
     renderMeetingList();
+    // 폼 값 변경 시에도 임시저장
+    ['mtDate','mtTitle','mtFee'].forEach(id=>{ const el=document.getElementById(id); if(el) el.onchange=()=>{ saveDraft(); }; });
   }
 
   function addDraftSpent(){
@@ -1065,6 +1098,7 @@
     `).join('') : '<div class="small muted">아직 더한 금액이 없습니다. 위에서 금액을 입력하고 <b>+ 합계에 더하기</b>를 누르세요.</div>';
     document.querySelectorAll('[data-del-draft]').forEach(btn=>btn.onclick=()=>removeDraftSpent(btn.dataset.delDraft));
     updateMeetingPreview();
+    saveDraft();
   }
 
   function getMeetingForm(){
@@ -1196,6 +1230,7 @@
     document.getElementById('mtFee').value = num(state.settings.monthlyFee) || 40000;
     document.getElementById('mtFee').dataset.touched = '';
     document.querySelectorAll('.mt-att').forEach(c=>c.checked=false);
+    clearDraft();
     updateDraftSpent();
   }
 
@@ -1468,6 +1503,14 @@
     const d = document.getElementById('payDate'); if(!d.value) d.value = todayStr();
     const mm = document.getElementById('payMonth'); if(!mm.value) mm.value = monthStr(todayStr());
 
+    const syncPayTypeUi = ()=>{
+      const isIncome = document.getElementById('payType').value === 'income';
+      document.getElementById('payMember').disabled = isIncome;
+      document.getElementById('payMonth').disabled = isIncome;
+      if(isIncome){ document.getElementById('payMember').value = ''; document.getElementById('payMonth').value=''; }
+    };
+    document.getElementById('payType').onchange = syncPayTypeUi;
+    syncPayTypeUi();
     document.getElementById('payAdd').onclick = addPaymentFromForm;
     document.getElementById('payFill40').onclick = ()=>{ document.getElementById('payAmount').value = num(state.settings.monthlyFee)||40000; };
     document.getElementById('payFilterMember').onchange = renderPaymentList;
@@ -1490,7 +1533,11 @@
 
   function addPaymentFromForm(){
     const p = readPaymentForm();
-    if(!p.memberId){ alert('회원을 선택하세요.'); return; }
+    if(p.type === 'income'){
+      p.memberId = '__income__';
+    } else {
+      if(!p.memberId){ alert('회원을 선택하세요.'); return; }
+    }
     if(p.amount<=0){ alert('금액을 입력하세요.'); return; }
 
     const payment = makePayment(p.memberId, p.date, p.amount, p.type, p.month, p.memo, editingPaymentId);
@@ -1503,7 +1550,7 @@
       state.payments.push(payment);
     }
     // keep selected member in sync
-    selectedMemberId = p.memberId;
+    if(p.memberId && p.memberId !== '__income__') selectedMemberId = p.memberId;
     document.getElementById('payAmount').value = '';
     document.getElementById('payMemo').value = '';
     save();
@@ -1522,6 +1569,9 @@
     document.getElementById('payType').value = p.autoAllocated ? 'auto' : p.type;
     document.getElementById('payMonth').value = p.month || '';
     document.getElementById('payMemo').value = p.memo || '';
+    const isIncome = (p.type === 'income');
+    document.getElementById('payMember').disabled = isIncome;
+    document.getElementById('payMonth').disabled = isIncome;
     editingPaymentId = id;
     document.getElementById('payAdd').textContent = '수정 저장';
     window.scrollTo({top:0, behavior:'smooth'});

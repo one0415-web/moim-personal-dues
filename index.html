@@ -470,7 +470,7 @@
 <script>
 (function(){
   'use strict';
-  const APP_VERSION = '2.6.2';
+  const APP_VERSION = '2.6.3';
   const STORAGE_KEY = 'moim_personal_dues_v1';
   const STORAGE_KEY_BAK = 'moim_personal_dues_v1_bak';
   const DEFAULT_MEMBERS = ['회원1','회원2','회원3','회원4','회원5','회원6','회원7','회원8','회원9'];
@@ -496,23 +496,52 @@
     catch(e){ return false; }
   }
   const STORAGE_OK = storageAvailable();
+
+  // IndexedDB 이중 저장(카카오 인앱브라우저 등 localStorage가 새로고침 시 비워지는 환경 대응)
+  const IDB_NAME='moim_personal_dues_db', IDB_STORE='kv';
+  function idbOpen(){
+    return new Promise((res,rej)=>{
+      if(!('indexedDB' in window)) return rej(new Error('no idb'));
+      const r=indexedDB.open(IDB_NAME,1);
+      r.onupgradeneeded=()=>{ try{ r.result.createObjectStore(IDB_STORE); }catch(e){} };
+      r.onsuccess=()=>res(r.result);
+      r.onerror=()=>rej(r.error||new Error('idb open fail'));
+    });
+  }
+  async function idbGet(k){
+    try{ const db=await idbOpen(); return await new Promise((res,rej)=>{ const tx=db.transaction(IDB_STORE,'readonly'); const req=tx.objectStore(IDB_STORE).get(k); req.onsuccess=()=>res(req.result??null); req.onerror=()=>rej(req.error); }); }
+    catch(e){ return null; }
+  }
+  async function idbSet(k,v){
+    try{ const db=await idbOpen(); await new Promise((res,rej)=>{ const tx=db.transaction(IDB_STORE,'readwrite'); tx.objectStore(IDB_STORE).put(v,k); tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); }); }
+    catch(e){}
+  }
+
+  let loadedFrom = 'none';
+  function tryParseState(raw){
+    if(!raw) return null;
+    try { return migrate(typeof raw === 'string' ? JSON.parse(raw) : raw); } catch(e){ return null; }
+  }
+  function hasMeaningfulData(d){
+    if(!d || typeof d!=='object') return false;
+    return (Array.isArray(d.payments)&&d.payments.length) || (Array.isArray(d.meetings)&&d.meetings.length) || (Array.isArray(d.charges)&&d.charges.length) || (Array.isArray(d.events)&&d.events.length) || (Array.isArray(d.balances)&&d.balances.length) || num(d.settings?.openingBalance)>0 || (Array.isArray(d.members)&&d.members.some(m=>num(m.startingBalance)!==0 || m.name!==DEFAULT_MEMBERS[d.members.indexOf(m)]));
+  }
   function load(){
-    const tryParse = (raw)=>{
-      if(!raw) return null;
-      try { return migrate(JSON.parse(raw)); } catch(e){ return null; }
-    };
     try{
-      const primary = tryParse(localStorage.getItem(STORAGE_KEY));
-      if(primary) return primary;
-      const backup = tryParse(localStorage.getItem(STORAGE_KEY_BAK));
+      const primary = tryParseState(localStorage.getItem(STORAGE_KEY));
+      if(primary){ loadedFrom='primary'; return primary; }
+      const backup = tryParseState(localStorage.getItem(STORAGE_KEY_BAK));
       if(backup){
         // 기본 키가 비었거나 깨졌으면 백업에서 복구
+        loadedFrom='backup';
         try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(backup)); }catch(e){}
         return backup;
       }
+      loadedFrom='fresh';
       return fresh();
     }catch(e){
       console.warn('load failed', e);
+      loadedFrom='fresh';
       return fresh();
     }
   }
@@ -591,18 +620,25 @@
     recomputeAllocations();
     state.updatedAt = todayStr();
     const json = JSON.stringify(state);
+    let lsOk = false;
     try{
       localStorage.setItem(STORAGE_KEY, json);
       localStorage.setItem(STORAGE_KEY_BAK, json);
+      lsOk = true;
     }
     catch(e){
       console.error('persist failed', e);
-      alert('저장 공간이 부족하거나 저장에 실패했습니다. JSON 백업을 권장합니다.');
     }
+    // IndexedDB에도 이중 저장 (비동기, 실패 무시)
+    try{ idbSet(STORAGE_KEY, json); idbSet(STORAGE_KEY_BAK, json); }catch(e){}
+    return lsOk;
   }
   function save(){
-    persist();
+    const ok = persist();
     render();
+    if(!ok && !('indexedDB' in window)){
+      alert('저장 공간이 부족하거나 저장에 실패했습니다. JSON 백업을 권장합니다.');
+    }
   }
   function memberName(id){
     if(id==='__income__') return '수입(이자/기타)';
@@ -1926,19 +1962,38 @@
     try{ bytes = (localStorage.getItem(STORAGE_KEY) || '').length * 2; }catch(e){}
     const kb = (bytes/1024).toFixed(1);
     const el = document.getElementById('storageInfo');
-    if(el) el.textContent = '저장 키: '+STORAGE_KEY+' · 사용량(대략): '+kb+' KB · 회원 '+state.members.length+'명 / 부과 '+state.charges.length+'건 / 입금 '+state.payments.length+'건 / 잔액기록 '+state.balances.length+'건';
+    if(el) el.textContent = '저장 키: '+STORAGE_KEY+' · 사용량(대략): '+kb+' KB · 회원 '+state.members.length+'명 / 부과 '+state.charges.length+'건 / 입금 '+state.payments.length+'건 / 잔액기록 '+state.balances.length+'건 · 로드:'+loadedFrom;
     if(!STORAGE_OK){
-      if(el) el.innerHTML += '<br><span style="color:#dc2626;font-weight:700">⚠ 이 브라우저/모드에서는 저장소(localStorage)를 사용할 수 없어 새로고침 시 데이터가 사라질 수 있습니다. 시크릿 모드가 아닌지, 또는 GitHub Pages 주소(https://one0415-web.github.io/moim-personal-dues/)에서 열었는지 확인하세요.</span>';
+      if(el) el.innerHTML += '<br><span style="color:#dc2626;font-weight:700">⚠ 이 브라우저/모드에서는 localStorage를 사용할 수 없습니다. IndexedDB 이중 저장을 시도하지만, 가능하면 크롬/Safari 일반 모드의 https://one0415-web.github.io/moim-personal-dues/ 에서 사용하세요.</span>';
     }
   }
 
   // ---------- init ----------
-  function init(){
+  async function recoverFromIDBIfNeeded(){
+    // localStorage가 비었는데 IndexedDB에 데이터가 있으면 복구 (카톡 인앱브라우저 등)
+    if(hasMeaningfulData(state)) return false;
+    try{
+      const raw = await idbGet(STORAGE_KEY) || await idbGet(STORAGE_KEY_BAK);
+      const recovered = tryParseState(raw);
+      if(recovered && hasMeaningfulData(recovered)){
+        state = recovered;
+        recomputeAllocations();
+        selectedMemberId = state.members[0]?.id || null;
+        try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); localStorage.setItem(STORAGE_KEY_BAK, JSON.stringify(state)); }catch(e){}
+        loadedFrom = 'idb';
+        return true;
+      }
+    }catch(e){ console.warn('idb recover failed', e); }
+    return false;
+  }
+
+  async function init(){
     bindMemberDetailActions();
     // default month inputs
     const md = document.getElementById('mdPayDate'); if(md) md.value = todayStr();
     const mm = document.getElementById('mdPayMonth'); if(mm) mm.value = monthStr(todayStr());
-    // 기존 데이터가 있으면 백업 키도 동기화
+    await recoverFromIDBIfNeeded();
+    // 기존 데이터가 있으면 백업 키/IDB 동기화
     try{ persist(); }catch(e){}
     render();
   }
